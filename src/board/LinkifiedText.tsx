@@ -1,9 +1,20 @@
 import { Link, Text } from "@chakra-ui/react";
 import { linkify } from "./format";
 
-export function LinkifiedText({ text }: { text: string }) {
+export function LinkifiedText({
+  text,
+  inline = false,
+}: {
+  text: string;
+  inline?: boolean;
+}) {
   return (
-    <Text whiteSpace="pre-wrap" overflowWrap="anywhere" maxW="65ch">
+    <Text
+      as={inline ? "span" : "p"}
+      whiteSpace="pre-wrap"
+      overflowWrap="anywhere"
+      maxW="65ch"
+    >
       {linkify(text).map((part, index) =>
         part.type === "link" ? (
           <Link

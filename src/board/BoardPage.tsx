@@ -28,7 +28,8 @@ import {
   type BoardFilters,
 } from "./filters";
 import { FilterMenus } from "./FilterMenus";
-import { ticketsForProject } from "./format";
+import { matchesSearch, ticketsForProject } from "./format";
+import { SearchField } from "./SearchField";
 import { ProjectFilter } from "./ProjectFilter";
 import { ProjectsDialog } from "./ProjectsDialog";
 import { activeProjects, activeTickets, archivedProjects } from "./projects";
@@ -50,6 +51,7 @@ export function BoardPage() {
   const [managing, setManaging] = useState(false);
   const [sortMode, setSortMode] = useState<SortMode>(readSortMode);
   const [filters, setFilters] = useState<BoardFilters>(readFilters);
+  const [search, setSearch] = useState("");
   const projectSlug = project ?? null;
   const ticketParam = searchParams.get("ticket");
   const ticketId = ticketParam === null ? null : Number(ticketParam);
@@ -135,8 +137,9 @@ export function BoardPage() {
   }
 
   const inProject = ticketsForProject(shownTickets, viewSlug);
-  const visible = inProject.filter((t) => matchesFilters(t, filters));
-  const filtered = hasFilters(filters);
+  const searched = inProject.filter((t) => matchesSearch(t, search));
+  const visible = searched.filter((t) => matchesFilters(t, filters));
+  const filtered = hasFilters(filters) || search.trim() !== "";
   const changeFilters = (next: BoardFilters) => {
     setFilters(next);
     writeFilters(next);
@@ -188,8 +191,9 @@ export function BoardPage() {
           </Button>
         </Flex>
         <Flex wrap="wrap" align="center" gap="2">
+          <SearchField value={search} onChange={setSearch} />
           <FilterMenus
-            tickets={inProject}
+            tickets={searched}
             members={data.members}
             filters={filters}
             onChange={changeFilters}
@@ -209,7 +213,10 @@ export function BoardPage() {
               color="app.muted"
               fontWeight="400"
               _hover={{ color: "app.ink", bg: "app.lane" }}
-              onClick={() => changeFilters(NO_FILTERS)}
+              onClick={() => {
+                changeFilters(NO_FILTERS);
+                setSearch("");
+              }}
             >
               Effacer les filtres
             </Button>

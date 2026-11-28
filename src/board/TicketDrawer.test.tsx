@@ -321,3 +321,28 @@ it("the drawer shows the ticket number next to the project", async () => {
   });
   expect(within(drawer).getByText(`#${CLAUDE_TICKET_ID}`)).toBeInTheDocument();
 });
+
+it("ticking a checklist box saves the description", async () => {
+  vi.mocked(fetchBoard).mockResolvedValue({
+    projects,
+    members,
+    tickets: tickets.map((t) =>
+      t.id === 3
+        ? { ...t, description: "Besoin\n- [ ] Éditeur\n- [x] Contact" }
+        : t,
+    ),
+  });
+  renderAt("/todo?ticket=3");
+  const drawer = await screen.findByRole("dialog");
+  const editor = within(drawer).getByRole("checkbox", { name: "Éditeur" });
+  expect(editor).not.toBeChecked();
+  expect(
+    within(drawer).getByRole("checkbox", { name: "Contact" }),
+  ).toBeChecked();
+  await userEvent.click(editor);
+  await vi.waitFor(() =>
+    expect(updateTicket).toHaveBeenCalledWith(3, {
+      description: "Besoin\n- [x] Éditeur\n- [x] Contact",
+    }),
+  );
+});

@@ -117,3 +117,62 @@ export function ticketsForProject(
     ? tickets
     : tickets.filter((t) => t.projectSlug === slug);
 }
+
+const CHECKBOX = /^(\s*[-*+]\s+)\[([ xX])\](?=\s|$)/;
+
+export type DescriptionBlock =
+  | { type: "text"; value: string }
+  | { type: "check"; line: number; checked: boolean; label: string };
+
+export function descriptionBlocks(text: string): DescriptionBlock[] {
+  const blocks: DescriptionBlock[] = [];
+  text.split("\n").forEach((line, index) => {
+    const match = CHECKBOX.exec(line);
+    if (match) {
+      blocks.push({
+        type: "check",
+        line: index,
+        checked: match[2] !== " ",
+        label: line.slice(match[0].length).trim(),
+      });
+      return;
+    }
+    const last = blocks[blocks.length - 1];
+    if (last?.type === "text") last.value += `\n${line}`;
+    else blocks.push({ type: "text", value: line });
+  });
+  return blocks
+    .map((block) =>
+      block.type === "text"
+        ? { ...block, value: block.value.replace(/^\s*\n|\s+$/g, "") }
+        : block,
+    )
+    .filter((block) => block.type === "check" || block.value !== "");
+}
+
+export function toggleCheckbox(text: string, line: number): string {
+  const lines = text.split("\n");
+  const current = lines[line];
+  const match = current === undefined ? null : CHECKBOX.exec(current);
+  if (!match) return text;
+  const mark = match[2] === " " ? "x" : " ";
+  lines[line] = `${match[1]}[${mark}]${current.slice(match[0].length)}`;
+  return lines.join("\n");
+}
+
+function normalize(value: string): string {
+  return value.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+}
+
+export function matchesSearch(ticket: Ticket, query: string): boolean {
+  const words = normalize(query).split(/\s+/).filter(Boolean);
+  if (words.length === 0) return true;
+  const haystack = normalize(
+    `#${ticket.id} ${ticket.title} ${ticket.description}`,
+  );
+  return words.every((word) => haystack.includes(word));
+}
+
+export function openTickets(tickets: Ticket[]): Ticket[] {
+  return tickets.filter((t) => t.status !== "done");
+}

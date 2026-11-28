@@ -1,11 +1,15 @@
-import { makeEvent, members, tickets } from "../test/fixtures";
+import { makeEvent, makeTicket, members, tickets } from "../test/fixtures";
 import {
   actorLabel,
+  descriptionBlocks,
   eventLabel,
   formatRelative,
   linkify,
   linkLabel,
+  matchesSearch,
+  openTickets,
   ticketsForProject,
+  toggleCheckbox,
 } from "./format";
 
 describe("formatRelative", () => {
@@ -85,4 +89,54 @@ describe("ticketsForProject", () => {
     expect(ticketsForProject(tickets, "back-office").map((t) => t.id)).toEqual([
       8, 9, 10,
     ]));
+});
+
+describe("descriptionBlocks", () => {
+  it("splits text and checklist items", () =>
+    expect(
+      descriptionBlocks("Besoin.\n\n- [ ] Faire A\n- [x] Faire B\nFin"),
+    ).toEqual([
+      { type: "text", value: "Besoin." },
+      { type: "check", line: 2, checked: false, label: "Faire A" },
+      { type: "check", line: 3, checked: true, label: "Faire B" },
+      { type: "text", value: "Fin" },
+    ]));
+
+  it("leaves a plain list as text", () =>
+    expect(descriptionBlocks("- un\n- deux")).toEqual([
+      { type: "text", value: "- un\n- deux" },
+    ]));
+});
+
+describe("toggleCheckbox", () => {
+  const text = "Intro\n  - [ ] A `x`\n- [X] B";
+  it("checks an empty box", () =>
+    expect(toggleCheckbox(text, 1)).toBe("Intro\n  - [x] A `x`\n- [X] B"));
+  it("unchecks a checked box", () =>
+    expect(toggleCheckbox(text, 2)).toBe("Intro\n  - [ ] A `x`\n- [ ] B"));
+  it("ignores a line without a box", () =>
+    expect(toggleCheckbox(text, 0)).toBe(text));
+});
+
+describe("matchesSearch", () => {
+  const ticket = makeTicket(42, "notia", "todo", 0, "Écran de connexion", {
+    description: "Le bouton ne répond pas",
+  });
+  it.each([
+    ["", true],
+    ["ecran", true],
+    ["CONNEXION bouton", true],
+    ["repond", true],
+    ["#42", true],
+    ["42", true],
+    ["inscription", false],
+    ["écran inscription", false],
+  ])("« %s » → %s", (query, expected) =>
+    expect(matchesSearch(ticket, query)).toBe(expected),
+  );
+});
+
+describe("openTickets", () => {
+  it("drops done tickets", () =>
+    expect(openTickets(tickets).every((t) => t.status !== "done")).toBe(true));
 });
