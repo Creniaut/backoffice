@@ -1,5 +1,6 @@
 import { Box, SegmentGroup, Text } from "@chakra-ui/react";
 import { useNavigate } from "react-router";
+import { openTickets } from "./format";
 import type { Project, Ticket } from "./types";
 
 const ALL = "all";
@@ -14,13 +15,14 @@ export function ProjectFilter({
   current: string | null;
 }) {
   const navigate = useNavigate();
+  const open = openTickets(tickets);
   const options = [
-    { value: ALL, label: "Tous les projets", count: tickets.length },
+    { value: ALL, label: "Tous les projets", count: open.length },
     ...projects.map((project) => ({
       value: project.slug,
       label: project.name,
       color: project.color,
-      count: tickets.filter((t) => t.projectSlug === project.slug).length,
+      count: open.filter((t) => t.projectSlug === project.slug).length,
     })),
   ];
 

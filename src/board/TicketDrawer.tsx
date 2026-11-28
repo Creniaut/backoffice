@@ -15,10 +15,10 @@ import {
 } from "@chakra-ui/react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { LuExternalLink, LuX } from "react-icons/lu";
+import { DescriptionText } from "./DescriptionText";
 import { hasFiles, isTextField } from "./dom";
-import { linkLabel } from "./format";
+import { linkLabel, toggleCheckbox } from "./format";
 import { LevelPicker } from "./LevelPicker";
-import { LinkifiedText } from "./LinkifiedText";
 import { MemberAvatar } from "./MemberAvatar";
 import { topPosition } from "./position";
 import { useDeleteTicket, useUpdateTicket } from "./queries";
@@ -223,7 +223,15 @@ function Description({ ticket }: { ticket: Ticket }) {
           }}
         />
       ) : ticket.description ? (
-        <LinkifiedText text={ticket.description} />
+        <DescriptionText
+          text={ticket.description}
+          onToggle={(line) =>
+            update.mutate({
+              id: ticket.id,
+              patch: { description: toggleCheckbox(ticket.description, line) },
+            })
+          }
+        />
       ) : (
         <Text color="app.muted">Aucune description.</Text>
       )}

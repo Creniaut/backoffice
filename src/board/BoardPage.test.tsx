@@ -96,11 +96,13 @@ it("/ redirects to /todo", async () => {
   expect(screen.getByTestId("location")).toHaveTextContent("/todo");
 });
 
-it("/todo shows every ticket and « Tous les projets » with the total", async () => {
+it("/todo shows every ticket and « Tous les projets » counts the open ones", async () => {
   renderAt("/todo");
   const all = await chip(/Tous les projets/);
   expect(all).toBeChecked();
-  expect(all).toHaveAccessibleName(`Tous les projets ${tickets.length}`);
+  expect(all).toHaveAccessibleName(
+    `Tous les projets ${tickets.filter((t) => t.status !== "done").length}`,
+  );
   expect(titles()).toHaveLength(tickets.length);
 });
 
@@ -148,15 +150,18 @@ const withNotiaArchived = () =>
     tickets,
   });
 
-const backOfficeCount = tickets.filter(
+const backOfficeTickets = tickets.filter(
   (t) => t.projectSlug === "back-office",
-).length;
+);
+const backOfficeCount = backOfficeTickets.length;
 
 it("an archived project leaves the tabs and « Tous les projets »", async () => {
   withNotiaArchived();
   renderAt("/todo");
   const all = await chip(/Tous les projets/);
-  expect(all).toHaveAccessibleName(`Tous les projets ${backOfficeCount}`);
+  expect(all).toHaveAccessibleName(
+    `Tous les projets ${backOfficeTickets.filter((t) => t.status !== "done").length}`,
+  );
   expect(
     within(
       screen.getByRole("radiogroup", { name: "Filtrer par projet" }),
@@ -530,4 +535,37 @@ it("dropping a file on the board does not make the browser leave the app", async
   const dataTransfer = { files: [file], types: ["Files"] };
   expect(fireEvent.dragOver(lane, { dataTransfer })).toBe(false);
   expect(fireEvent.drop(lane, { dataTransfer })).toBe(false);
+});
+
+it("the search keeps tickets whose title or description match, accents aside", async () => {
+  renderAt("/todo");
+  const search = await screen.findByRole("searchbox", {
+    name: "Rechercher un ticket",
+  });
+  await userEvent.type(search, "mentions legales");
+  expect(titles()).toEqual(["Compléter les mentions légales"]);
+  await userEvent.clear(search);
+  await userEvent.type(search, "notias.fr");
+  expect(titles()).toEqual([
+    "Compléter les mentions légales",
+    "Mettre en place les e-mails @notias.fr",
+  ]);
+  await userEvent.click(
+    screen.getByRole("button", { name: "Effacer la recherche" }),
+  );
+  expect(titles()).toHaveLength(tickets.length);
+});
+
+it("« Effacer les filtres » also clears the search", async () => {
+  renderAt("/todo");
+  const search = await screen.findByRole("searchbox", {
+    name: "Rechercher un ticket",
+  });
+  await userEvent.type(search, "introuvable");
+  expect(titles()).toHaveLength(0);
+  await userEvent.click(
+    screen.getByRole("button", { name: "Effacer les filtres" }),
+  );
+  expect(search).toHaveValue("");
+  expect(titles()).toHaveLength(tickets.length);
 });

@@ -60,7 +60,9 @@ Le tableau est le premier module d'un **petit back-office global à l'organisati
 - **Colonnes**, dans cet ordre : Idées, À faire, En cours, Fait. Fixes, communes à tous les projets.
 - **Ticket** : titre, description (texte simple, liens cliquables), projet, colonne, responsable (un des deux membres ou personne), lien facultatif (PR, doc), images.
 - **Carte** : pastille et nom du projet, titre, avatar du responsable, lien court (ex. « PR #148 »), indicateur d'images, et « Claude · hier » quand la dernière modification vient de Claude.
-- **Filtre par projet** dans l'adresse : `/todo` = tous les projets, `/todo/<slug>` = un projet (`/todo/notia`). Boutons « Tous les projets / Notia / Back-office » avec le nombre de tickets. `/` redirige vers `/todo`.
+- **Filtre par projet** dans l'adresse : `/todo` = tous les projets, `/todo/<slug>` = un projet (`/todo/notia`). Boutons « Tous les projets / Notia / Back-office » avec le nombre de tickets ouverts (« Fait » non compté : le compteur dit ce qui reste). `/` redirige vers `/todo`.
+- **Recherche** : un champ filtre les tickets du projet affiché sur le titre, la description et le numéro (`#42`), sans tenir compte des accents ni de la casse ; tous les mots doivent figurer. Non mémorisée, vidée aussi par « Effacer les filtres ».
+- **Cases à cocher** : dans le tiroir, les lignes `- [ ]` / `- [x]` de la description sont des cases cliquables qui réécrivent la ligne et enregistrent la description.
 - **Détail** : volet à droite (plein écran sur téléphone) ouvert au clic sur une carte. Titre et description modifiables, colonne et responsable en listes déroulantes, images, historique (« Claude — Déplacé vers En cours — hier »).
 - **Création** : bouton « Nouveau ticket » et « + » en tête de colonne (colonne pré-remplie ; projet pré-rempli si un filtre est actif).
 - **Suppression** d'un ticket par un membre, avec confirmation.
