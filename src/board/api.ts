@@ -1,6 +1,7 @@
 import { supabase } from "../lib/supabase";
 import { imageExtension, validateImage } from "./images";
 import { PROJECT_EXISTS } from "./projects";
+import { parseSettings, type ProjectSettings } from "./settings";
 import type {
   Board,
   Difficulty,
@@ -129,19 +130,45 @@ function toRow(patch: TicketPatch): Record<string, unknown> {
 }
 
 export async function fetchBoard(): Promise<Board> {
-  const [projects, members, tickets] = await Promise.all([
+  const [projects, members, tickets, settings] = await Promise.all([
     supabase
       .from("projects")
       .select("slug, name, color, archived_at")
       .order("name"),
     supabase.from("members").select("email, name, initials").order("name"),
     supabase.from("tickets").select(TICKET_COLUMNS).order("position"),
+    supabase.from("project_settings").select("project_slug, settings"),
   ]);
   return {
     projects: (unwrap<ProjectRow[]>(projects) ?? []).map(toProject),
     members: unwrap<Member[]>(members) ?? [],
     tickets: (unwrap<TicketRow[]>(tickets) ?? []).map(toTicket),
+    settings: Object.fromEntries(
+      (unwrap<SettingsRow[]>(settings) ?? []).map((row) => [
+        row.project_slug,
+        parseSettings(row.settings),
+      ]),
+    ),
   };
+}
+
+interface SettingsRow {
+  project_slug: string;
+  settings: unknown;
+}
+
+export async function saveProjectSettings(
+  slug: string,
+  settings: ProjectSettings,
+): Promise<void> {
+  ensureRows(
+    unwrap(
+      await supabase
+        .from("project_settings")
+        .upsert({ project_slug: slug, settings })
+        .select("project_slug"),
+    ),
+  );
 }
 
 function toProject(row: ProjectRow): Project {

@@ -30,6 +30,7 @@ import {
 import { FilterMenus } from "./FilterMenus";
 import { matchesSearch, ticketsForProject } from "./format";
 import { SearchField } from "./SearchField";
+import { fieldOn, settingsFor } from "./settings";
 import { ProjectFilter } from "./ProjectFilter";
 import { ProjectsDialog } from "./ProjectsDialog";
 import { activeProjects, activeTickets, archivedProjects } from "./projects";
@@ -137,9 +138,20 @@ export function BoardPage() {
   }
 
   const inProject = ticketsForProject(shownTickets, viewSlug);
+  const settingsList = viewSlug
+    ? [settingsFor(data, viewSlug)]
+    : shownProjects.map((p) => settingsFor(data, p.slug));
   const searched = inProject.filter((t) => matchesSearch(t, search));
-  const visible = searched.filter((t) => matchesFilters(t, filters));
-  const filtered = hasFilters(filters) || search.trim() !== "";
+  const applied: BoardFilters = {
+    ...filters,
+    types: fieldOn(settingsList, "type") ? filters.types : [],
+    priorities: fieldOn(settingsList, "priority") ? filters.priorities : [],
+    difficulties: fieldOn(settingsList, "difficulty")
+      ? filters.difficulties
+      : [],
+  };
+  const visible = searched.filter((t) => matchesFilters(t, applied));
+  const filtered = hasFilters(applied) || search.trim() !== "";
   const changeFilters = (next: BoardFilters) => {
     setFilters(next);
     writeFilters(next);
@@ -195,6 +207,7 @@ export function BoardPage() {
           <FilterMenus
             tickets={searched}
             members={data.members}
+            settingsList={settingsList}
             filters={filters}
             onChange={changeFilters}
           />
@@ -241,6 +254,7 @@ export function BoardPage() {
       <Flex flex="1" minH="0">
         <BoardColumns
           board={data}
+          settingsList={settingsList}
           tickets={visible}
           selectedId={ticket?.id ?? null}
           sortMode={sortMode}

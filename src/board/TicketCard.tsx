@@ -15,6 +15,7 @@ import {
 import { cardStyle } from "./cardStyle";
 import { formatRelative, linkLabel } from "./format";
 import { MemberAvatar } from "./MemberAvatar";
+import { cardShows, DEFAULT_SETTINGS, type ProjectSettings } from "./settings";
 import {
   DIFFICULTIES,
   PRIORITIES,
@@ -119,6 +120,7 @@ interface CardProps {
   ticket: Ticket;
   project: Project | undefined;
   assignee: Member | null;
+  settings?: ProjectSettings;
 }
 
 export function ProjectTag({ project }: { project: Project | undefined }) {
@@ -158,13 +160,21 @@ export function TicketNumber({ id }: { id: number }) {
   );
 }
 
-export function CardContent({ ticket, project, assignee }: CardProps) {
+export function CardContent({
+  ticket,
+  project,
+  assignee,
+  settings = DEFAULT_SETTINGS,
+}: CardProps) {
+  const shows = (field: Parameters<typeof cardShows>[1]) =>
+    cardShows(settings, field);
+  const counts = settings.card.counts;
   return (
     <>
       <Flex align="center" justify="space-between" gap="2">
         <Flex align="center" gap="2.5" minW="0">
           <ProjectTag project={project} />
-          {ticket.type && <TypeTag type={ticket.type} />}
+          {ticket.type && shows("type") && <TypeTag type={ticket.type} />}
         </Flex>
         <TicketNumber id={ticket.id} />
       </Flex>
@@ -188,11 +198,15 @@ export function CardContent({ ticket, project, assignee }: CardProps) {
         fontSize="12px"
         color="app.muted"
       >
-        <MemberAvatar member={assignee} />
-        {ticket.priority && <PriorityTag priority={ticket.priority} />}
-        {ticket.difficulty && <DifficultyTag difficulty={ticket.difficulty} />}
-        {ticket.link && <Text>{linkLabel(ticket.link)}</Text>}
-        {ticket.imageCount > 0 && (
+        {shows("assignee") && <MemberAvatar member={assignee} />}
+        {ticket.priority && shows("priority") && (
+          <PriorityTag priority={ticket.priority} />
+        )}
+        {ticket.difficulty && shows("difficulty") && (
+          <DifficultyTag difficulty={ticket.difficulty} />
+        )}
+        {ticket.link && shows("link") && <Text>{linkLabel(ticket.link)}</Text>}
+        {counts && settings.fields.images && ticket.imageCount > 0 && (
           <Flex
             align="center"
             gap="1"
@@ -204,7 +218,7 @@ export function CardContent({ ticket, project, assignee }: CardProps) {
             </Text>
           </Flex>
         )}
-        {ticket.commentCount > 0 && (
+        {counts && settings.fields.comments && ticket.commentCount > 0 && (
           <Flex
             align="center"
             gap="1"
@@ -216,7 +230,7 @@ export function CardContent({ ticket, project, assignee }: CardProps) {
             </Text>
           </Flex>
         )}
-        {ticket.lastActor === "claude" && (
+        {ticket.lastActor === "claude" && shows("claude") && (
           <Flex
             ms="auto"
             align="center"

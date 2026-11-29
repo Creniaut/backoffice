@@ -11,6 +11,7 @@ import {
 } from "../test/fixtures";
 import { renderWithProviders } from "../test/render";
 import { fetchBoard } from "./api";
+import { DEFAULT_SETTINGS } from "./settings";
 
 vi.mock("./api", () => ({
   fetchBoard: vi.fn(),
@@ -616,4 +617,43 @@ it("« Type » keeps the checked types", async () => {
   await screen.findByRole("heading", { level: 3, name: "Un bug" });
   await check(/^Type/, /^Type : Bug/);
   expect(laneTitles("À faire")).toEqual(["Un bug"]);
+});
+
+it("a column hidden in the project settings leaves the board", async () => {
+  vi.mocked(fetchBoard).mockResolvedValue({
+    projects,
+    members,
+    tickets,
+    settings: {
+      notia: {
+        ...DEFAULT_SETTINGS,
+        columns: { ...DEFAULT_SETTINGS.columns, review: "hidden" },
+      },
+    },
+  });
+  renderAt("/todo/notia");
+  await screen.findByRole("region", { name: "À faire" });
+  expect(
+    screen.queryByRole("region", { name: "À valider" }),
+  ).not.toBeInTheDocument();
+});
+
+it("a field turned off removes its filter menu", async () => {
+  vi.mocked(fetchBoard).mockResolvedValue({
+    projects,
+    members,
+    tickets,
+    settings: {
+      notia: {
+        ...DEFAULT_SETTINGS,
+        fields: { ...DEFAULT_SETTINGS.fields, difficulty: false },
+      },
+    },
+  });
+  renderAt("/todo/notia");
+  await screen.findByRole("region", { name: "À faire" });
+  expect(
+    screen.queryByRole("button", { name: /^Difficulté/ }),
+  ).not.toBeInTheDocument();
+  expect(screen.getByRole("button", { name: /^Priorité/ })).toBeInTheDocument();
 });

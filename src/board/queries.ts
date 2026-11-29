@@ -17,11 +17,13 @@ import {
   fetchCurrentEmail,
   fetchEvents,
   fetchImages,
+  saveProjectSettings,
   updateProject,
   updateTicket,
   uploadImage,
   type ProjectPatch,
 } from "./api";
+import type { ProjectSettings } from "./settings";
 import type { Board, TicketImage, TicketPatch } from "./types";
 
 export const boardKey = ["board"] as const;
@@ -206,5 +208,36 @@ export function useDeleteComment(ticketId: number) {
       void queryClient.invalidateQueries({ queryKey: commentsKey(ticketId) });
       void queryClient.invalidateQueries({ queryKey: boardKey });
     },
+  });
+}
+
+export function useSaveProjectSettings() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      slug,
+      settings,
+    }: {
+      slug: string;
+      settings: ProjectSettings;
+    }) => saveProjectSettings(slug, settings),
+    onMutate: async ({ slug, settings }) => {
+      await queryClient.cancelQueries({ queryKey: boardKey });
+      const previous = queryClient.getQueryData<Board>(boardKey);
+      if (previous) {
+        queryClient.setQueryData<Board>(boardKey, {
+          ...previous,
+          settings: { ...previous.settings, [slug]: settings },
+        });
+      }
+      return { previous };
+    },
+    onError: (_error, _variables, context) => {
+      if (context?.previous) {
+        queryClient.setQueryData(boardKey, context.previous);
+      }
+      fail("Réglage non enregistré");
+    },
+    onSettled: () => void queryClient.invalidateQueries({ queryKey: boardKey }),
   });
 }

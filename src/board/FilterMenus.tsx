@@ -10,6 +10,7 @@ import {
 } from "./filters";
 import { menuContentStyle, menuItemStyle, menuTriggerStyle } from "./menuStyle";
 import { MemberAvatar } from "./MemberAvatar";
+import { fieldOn, type ProjectSettings } from "./settings";
 import { DifficultyTag, PriorityTag, TypeTag } from "./TicketCard";
 import {
   DIFFICULTIES,
@@ -151,11 +152,13 @@ function MemberOption({ member }: { member: Member | null }) {
 export function FilterMenus({
   tickets,
   members,
+  settingsList,
   filters,
   onChange,
 }: {
   tickets: Ticket[];
   members: Member[];
+  settingsList: ProjectSettings[];
   filters: BoardFilters;
   onChange: (filters: BoardFilters) => void;
 }) {
@@ -210,24 +213,30 @@ export function FilterMenus({
 
   return (
     <>
-      <LevelMenu
-        label="Type"
-        options={typeOptions}
-        checked={filters.types}
-        onChange={(types) => onChange({ ...filters, types })}
-      />
-      <LevelMenu
-        label="Priorité"
-        options={priorityOptions}
-        checked={filters.priorities}
-        onChange={(priorities) => onChange({ ...filters, priorities })}
-      />
-      <LevelMenu
-        label="Difficulté"
-        options={difficultyOptions}
-        checked={filters.difficulties}
-        onChange={(difficulties) => onChange({ ...filters, difficulties })}
-      />
+      {fieldOn(settingsList, "type") && (
+        <LevelMenu
+          label="Type"
+          options={typeOptions}
+          checked={filters.types}
+          onChange={(types) => onChange({ ...filters, types })}
+        />
+      )}
+      {fieldOn(settingsList, "priority") && (
+        <LevelMenu
+          label="Priorité"
+          options={priorityOptions}
+          checked={filters.priorities}
+          onChange={(priorities) => onChange({ ...filters, priorities })}
+        />
+      )}
+      {fieldOn(settingsList, "difficulty") && (
+        <LevelMenu
+          label="Difficulté"
+          options={difficultyOptions}
+          checked={filters.difficulties}
+          onChange={(difficulties) => onChange({ ...filters, difficulties })}
+        />
+      )}
       <LevelMenu
         label="Personne"
         options={assigneeOptions}

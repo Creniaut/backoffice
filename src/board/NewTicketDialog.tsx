@@ -11,13 +11,17 @@ import {
 import { useState, type ReactNode } from "react";
 import { topPosition } from "./position";
 import { activeProjects } from "./projects";
+import {
+  settingsFor,
+  statusChoices,
+  typeChoices,
+  typeRequiredFor,
+} from "./settings";
 import { useCreateTicket } from "./queries";
 import {
-  COLUMNS,
   DIFFICULTIES,
   FEEDBACK_PROJECT,
   PRIORITIES,
-  TYPES,
   type Board,
   type Difficulty,
   type Priority,
@@ -67,7 +71,9 @@ export function NewTicketDialog({
   const [description, setDescription] = useState("");
   const [priority, setPriority] = useState<Priority | "">("");
   const [type, setType] = useState<TicketType | "">("");
-  const typeRequired = project !== FEEDBACK_PROJECT;
+  const settings = settingsFor(board, project);
+  const typeRequired =
+    typeRequiredFor(settings) && project !== FEEDBACK_PROJECT;
   const [difficulty, setDifficulty] = useState<Difficulty | "">("");
   const ready =
     title.trim() !== "" && project !== "" && (type !== "" || !typeRequired);
@@ -82,9 +88,9 @@ export function NewTicketDialog({
         status,
         assigneeEmail: assignee || null,
         position: topPosition(board.tickets, status),
-        priority: priority || null,
-        difficulty: difficulty || null,
-        type: type || null,
+        priority: (settings.fields.priority && priority) || null,
+        difficulty: (settings.fields.difficulty && difficulty) || null,
+        type: (settings.fields.type && type) || null,
       },
       { onSuccess: (ticket) => onCreated(ticket.id) },
     );
@@ -137,27 +143,29 @@ export function NewTicketDialog({
                       <NativeSelect.Indicator />
                     </NativeSelect.Root>
                   </Field>
-                  <Field id="new-ticket-type" label="Type">
-                    <NativeSelect.Root>
-                      <NativeSelect.Field
-                        id="new-ticket-type"
-                        value={type}
-                        onChange={(event) =>
-                          setType(event.target.value as TicketType | "")
-                        }
-                      >
-                        <option value="">
-                          {typeRequired ? "Choisir un type" : "Aucun"}
-                        </option>
-                        {TYPES.map((t) => (
-                          <option key={t.id} value={t.id}>
-                            {t.label}
+                  {settings.fields.type && (
+                    <Field id="new-ticket-type" label="Type">
+                      <NativeSelect.Root>
+                        <NativeSelect.Field
+                          id="new-ticket-type"
+                          value={type}
+                          onChange={(event) =>
+                            setType(event.target.value as TicketType | "")
+                          }
+                        >
+                          <option value="">
+                            {typeRequired ? "Choisir un type" : "Aucun"}
                           </option>
-                        ))}
-                      </NativeSelect.Field>
-                      <NativeSelect.Indicator />
-                    </NativeSelect.Root>
-                  </Field>
+                          {typeChoices(settings).map((t) => (
+                            <option key={t.id} value={t.id}>
+                              {t.label}
+                            </option>
+                          ))}
+                        </NativeSelect.Field>
+                        <NativeSelect.Indicator />
+                      </NativeSelect.Root>
+                    </Field>
+                  )}
                   <Field id="new-ticket-status" label="Colonne">
                     <NativeSelect.Root>
                       <NativeSelect.Field
@@ -167,7 +175,7 @@ export function NewTicketDialog({
                           setStatus(event.target.value as Status)
                         }
                       >
-                        {COLUMNS.map((column) => (
+                        {statusChoices(settings, status).map((column) => (
                           <option key={column.id} value={column.id}>
                             {column.label}
                           </option>
@@ -193,44 +201,48 @@ export function NewTicketDialog({
                       <NativeSelect.Indicator />
                     </NativeSelect.Root>
                   </Field>
-                  <Field id="new-ticket-priority" label="Priorité">
-                    <NativeSelect.Root>
-                      <NativeSelect.Field
-                        id="new-ticket-priority"
-                        value={priority}
-                        onChange={(event) =>
-                          setPriority(event.target.value as Priority | "")
-                        }
-                      >
-                        <option value="">Aucune</option>
-                        {PRIORITIES.map((p) => (
-                          <option key={p.id} value={p.id}>
-                            {p.label}
-                          </option>
-                        ))}
-                      </NativeSelect.Field>
-                      <NativeSelect.Indicator />
-                    </NativeSelect.Root>
-                  </Field>
-                  <Field id="new-ticket-difficulty" label="Difficulté">
-                    <NativeSelect.Root>
-                      <NativeSelect.Field
-                        id="new-ticket-difficulty"
-                        value={difficulty}
-                        onChange={(event) =>
-                          setDifficulty(event.target.value as Difficulty | "")
-                        }
-                      >
-                        <option value="">Aucune</option>
-                        {DIFFICULTIES.map((d) => (
-                          <option key={d.id} value={d.id}>
-                            {d.label}
-                          </option>
-                        ))}
-                      </NativeSelect.Field>
-                      <NativeSelect.Indicator />
-                    </NativeSelect.Root>
-                  </Field>
+                  {settings.fields.priority && (
+                    <Field id="new-ticket-priority" label="Priorité">
+                      <NativeSelect.Root>
+                        <NativeSelect.Field
+                          id="new-ticket-priority"
+                          value={priority}
+                          onChange={(event) =>
+                            setPriority(event.target.value as Priority | "")
+                          }
+                        >
+                          <option value="">Aucune</option>
+                          {PRIORITIES.map((p) => (
+                            <option key={p.id} value={p.id}>
+                              {p.label}
+                            </option>
+                          ))}
+                        </NativeSelect.Field>
+                        <NativeSelect.Indicator />
+                      </NativeSelect.Root>
+                    </Field>
+                  )}
+                  {settings.fields.difficulty && (
+                    <Field id="new-ticket-difficulty" label="Difficulté">
+                      <NativeSelect.Root>
+                        <NativeSelect.Field
+                          id="new-ticket-difficulty"
+                          value={difficulty}
+                          onChange={(event) =>
+                            setDifficulty(event.target.value as Difficulty | "")
+                          }
+                        >
+                          <option value="">Aucune</option>
+                          {DIFFICULTIES.map((d) => (
+                            <option key={d.id} value={d.id}>
+                              {d.label}
+                            </option>
+                          ))}
+                        </NativeSelect.Field>
+                        <NativeSelect.Indicator />
+                      </NativeSelect.Root>
+                    </Field>
+                  )}
                   <Field id="new-ticket-description" label="Description">
                     <Textarea
                       id="new-ticket-description"

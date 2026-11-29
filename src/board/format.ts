@@ -176,10 +176,3 @@ export function matchesSearch(ticket: Ticket, query: string): boolean {
 export function openTickets(tickets: Ticket[]): Ticket[] {
   return tickets.filter((t) => t.status !== "done");
 }
-
-export function shownColumns(tickets: Ticket[]): typeof COLUMNS {
-  return COLUMNS.filter(
-    (column) =>
-      !column.hiddenWhenEmpty || tickets.some((t) => t.status === column.id),
-  );
-}

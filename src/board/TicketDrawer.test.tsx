@@ -22,6 +22,7 @@ import {
   fetchImages,
   updateTicket,
 } from "./api";
+import { DEFAULT_SETTINGS } from "./settings";
 
 vi.mock("./api", () => ({
   fetchBoard: vi.fn(),
@@ -446,4 +447,33 @@ it("« Type » saves the chosen type", async () => {
   await vi.waitFor(() =>
     expect(updateTicket).toHaveBeenCalledWith(3, { type: "bug" }),
   );
+});
+
+it("fields turned off in the project leave the drawer", async () => {
+  vi.mocked(fetchBoard).mockResolvedValue({
+    projects,
+    members,
+    tickets,
+    settings: {
+      notia: {
+        ...DEFAULT_SETTINGS,
+        fields: {
+          ...DEFAULT_SETTINGS.fields,
+          difficulty: false,
+          comments: false,
+        },
+      },
+    },
+  });
+  renderAt("/todo?ticket=3");
+  const drawer = await screen.findByRole("dialog");
+  expect(
+    within(drawer).queryByRole("radiogroup", { name: "Difficulté" }),
+  ).not.toBeInTheDocument();
+  expect(
+    within(drawer).queryByLabelText("Nouveau commentaire"),
+  ).not.toBeInTheDocument();
+  expect(
+    within(drawer).getByRole("radiogroup", { name: "Priorité" }),
+  ).toBeInTheDocument();
 });

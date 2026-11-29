@@ -8,7 +8,6 @@ import {
   linkLabel,
   matchesSearch,
   openTickets,
-  shownColumns,
   ticketsForProject,
   toggleCheckbox,
 } from "./format";
@@ -140,20 +139,4 @@ describe("matchesSearch", () => {
 describe("openTickets", () => {
   it("drops done tickets", () =>
     expect(openTickets(tickets).every((t) => t.status !== "done")).toBe(true));
-});
-
-describe("shownColumns", () => {
-  const ids = (list: ReturnType<typeof shownColumns>) => list.map((c) => c.id);
-  it("hides « Bloqué » without blocked tickets", () =>
-    expect(ids(shownColumns(tickets))).toEqual([
-      "idea",
-      "todo",
-      "doing",
-      "review",
-      "done",
-    ]));
-  it("shows « Bloqué » with a blocked ticket", () =>
-    expect(
-      ids(shownColumns([makeTicket(1, "notia", "blocked", 0, "x")])),
-    ).toContain("blocked"));
 });
