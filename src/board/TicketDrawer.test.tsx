@@ -12,8 +12,12 @@ import {
 } from "../test/fixtures";
 import { renderWithProviders } from "../test/render";
 import {
+  addComment,
+  deleteComment,
   deleteTicket,
   fetchBoard,
+  fetchComments,
+  fetchCurrentEmail,
   fetchEvents,
   fetchImages,
   updateTicket,
@@ -25,6 +29,10 @@ vi.mock("./api", () => ({
   updateProject: vi.fn(),
   fetchEvents: vi.fn(),
   fetchImages: vi.fn(),
+  fetchComments: vi.fn(),
+  fetchCurrentEmail: vi.fn(),
+  addComment: vi.fn(),
+  deleteComment: vi.fn(),
   updateTicket: vi.fn(),
   deleteTicket: vi.fn(),
   uploadImage: vi.fn(),
@@ -58,6 +66,8 @@ beforeEach(() => {
   vi.mocked(fetchBoard).mockResolvedValue({ projects, members, tickets });
   vi.mocked(fetchEvents).mockResolvedValue([]);
   vi.mocked(fetchImages).mockResolvedValue([]);
+  vi.mocked(fetchComments).mockResolvedValue([]);
+  vi.mocked(fetchCurrentEmail).mockResolvedValue("cb@example.com");
   vi.mocked(updateTicket).mockResolvedValue();
   vi.mocked(deleteTicket).mockResolvedValue();
 });
@@ -71,7 +81,8 @@ it("?ticket=<id> opens the drawer with title, project, column and assignee", asy
   expect(within(drawer).getByLabelText("Modifier le titre")).toHaveTextContent(
     "Repères : caler les scores sur une semaine de vrais joueurs",
   );
-  expect(within(drawer).getByText("Notia")).toBeInTheDocument();
+  expect(within(drawer).getAllByText("Notia")).toHaveLength(2);
+  expect(within(drawer).getByLabelText("Projet")).toHaveValue("notia");
   expect(within(drawer).getByRole("radio", { name: "En cours" })).toBeChecked();
   expect(
     within(drawer).getByRole("button", { name: "CreniautB" }),
@@ -345,4 +356,69 @@ it("ticking a checklist box saves the description", async () => {
       description: "Besoin\n- [x] Éditeur\n- [x] Contact",
     }),
   );
+});
+
+it("choosing another project moves the ticket there", async () => {
+  renderAt("/todo?ticket=3");
+  const drawer = await screen.findByRole("dialog");
+  const select = within(drawer).getByLabelText("Projet");
+  expect(select).toHaveValue("notia");
+  await userEvent.selectOptions(select, "back-office");
+  await vi.waitFor(() =>
+    expect(updateTicket).toHaveBeenCalledWith(3, {
+      projectSlug: "back-office",
+    }),
+  );
+});
+
+const comment = (id: number, author: string, body: string) => ({
+  id,
+  ticketId: 3,
+  author,
+  body,
+  createdAt: "2026-11-13T14:00:00",
+});
+
+it("comments show their author and only mine can be deleted", async () => {
+  vi.mocked(fetchComments).mockResolvedValue([
+    comment(1, "claude", "Voir https://notias.fr"),
+    comment(2, "cb@example.com", "Je m'en occupe"),
+  ]);
+  vi.mocked(deleteComment).mockResolvedValue();
+  renderAt("/todo?ticket=3");
+  const drawer = await screen.findByRole("dialog");
+  expect(await within(drawer).findByText("Je m'en occupe")).toBeInTheDocument();
+  expect(
+    within(drawer).getByRole("link", { name: "https://notias.fr" }),
+  ).toBeInTheDocument();
+  const remove = await within(drawer).findAllByRole("button", {
+    name: "Supprimer le commentaire",
+  });
+  expect(remove).toHaveLength(1);
+  await userEvent.click(remove[0]);
+  await vi.waitFor(() => expect(deleteComment).toHaveBeenCalledWith(2));
+});
+
+it("« Commenter » sends the trimmed comment and empties the field", async () => {
+  vi.mocked(addComment).mockResolvedValue(comment(3, "cb@example.com", "Fait"));
+  renderAt("/todo?ticket=3");
+  const drawer = await screen.findByRole("dialog");
+  const field = within(drawer).getByLabelText("Nouveau commentaire");
+  const send = within(drawer).getByRole("button", { name: "Commenter" });
+  expect(send).toBeDisabled();
+  await userEvent.type(field, "  Fait  ");
+  await userEvent.click(send);
+  await vi.waitFor(() => expect(addComment).toHaveBeenCalledWith(3, "Fait"));
+  await vi.waitFor(() => expect(field).toHaveValue(""));
+});
+
+it("Ctrl+Entrée sends the comment", async () => {
+  vi.mocked(addComment).mockResolvedValue(comment(4, "cb@example.com", "Ok"));
+  renderAt("/todo?ticket=3");
+  const drawer = await screen.findByRole("dialog");
+  await userEvent.type(
+    within(drawer).getByLabelText("Nouveau commentaire"),
+    "Ok{Control>}{Enter}{/Control}",
+  );
+  await vi.waitFor(() => expect(addComment).toHaveBeenCalledWith(3, "Ok"));
 });

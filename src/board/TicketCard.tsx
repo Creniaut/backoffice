@@ -1,7 +1,7 @@
 import { Box, Flex, Heading, Text } from "@chakra-ui/react";
 import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
-import { LuGauge, LuImage, LuSparkles } from "react-icons/lu";
+import { LuGauge, LuImage, LuMessageSquare, LuSparkles } from "react-icons/lu";
 import { cardStyle } from "./cardStyle";
 import { formatRelative, linkLabel } from "./format";
 import { MemberAvatar } from "./MemberAvatar";
@@ -157,6 +157,18 @@ export function CardContent({ ticket, project, assignee }: CardProps) {
             <LuImage aria-hidden="true" />
             <Text as="span" aria-hidden="true">
               {ticket.imageCount}
+            </Text>
+          </Flex>
+        )}
+        {ticket.commentCount > 0 && (
+          <Flex
+            align="center"
+            gap="1"
+            aria-label={`${ticket.commentCount} commentaire${ticket.commentCount > 1 ? "s" : ""}`}
+          >
+            <LuMessageSquare aria-hidden="true" />
+            <Text as="span" aria-hidden="true">
+              {ticket.commentCount}
             </Text>
           </Flex>
         )}

@@ -6,11 +6,15 @@ import {
 } from "@tanstack/react-query";
 import { toaster } from "../components/toaster";
 import {
+  addComment,
   createProject,
   createTicket,
+  deleteComment,
   deleteImage,
   deleteTicket,
   fetchBoard,
+  fetchComments,
+  fetchCurrentEmail,
   fetchEvents,
   fetchImages,
   updateProject,
@@ -159,6 +163,47 @@ export function useDeleteImage(ticketId: number) {
     onError: () => fail("Image non supprimée"),
     onSettled: () => {
       void queryClient.invalidateQueries({ queryKey: imagesKey(ticketId) });
+      void queryClient.invalidateQueries({ queryKey: boardKey });
+    },
+  });
+}
+
+export const commentsKey = (id: number) => ["comments", id] as const;
+
+export function useTicketComments(id: number) {
+  return useQuery({
+    queryKey: commentsKey(id),
+    queryFn: () => fetchComments(id),
+  });
+}
+
+export function useCurrentEmail() {
+  return useQuery({
+    queryKey: ["current-email"],
+    queryFn: fetchCurrentEmail,
+    staleTime: Infinity,
+  });
+}
+
+export function useAddComment(ticketId: number) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (body: string) => addComment(ticketId, body),
+    onError: () => fail("Commentaire non enregistré"),
+    onSettled: () => {
+      void queryClient.invalidateQueries({ queryKey: commentsKey(ticketId) });
+      void queryClient.invalidateQueries({ queryKey: boardKey });
+    },
+  });
+}
+
+export function useDeleteComment(ticketId: number) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (id: number) => deleteComment(id),
+    onError: () => fail("Commentaire non supprimé"),
+    onSettled: () => {
+      void queryClient.invalidateQueries({ queryKey: commentsKey(ticketId) });
       void queryClient.invalidateQueries({ queryKey: boardKey });
     },
   });

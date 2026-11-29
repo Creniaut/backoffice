@@ -7,6 +7,7 @@ import {
   Flex,
   IconButton,
   Input,
+  NativeSelect,
   Portal,
   SegmentGroup,
   Stack,
@@ -21,9 +22,11 @@ import { linkLabel, toggleCheckbox } from "./format";
 import { LevelPicker } from "./LevelPicker";
 import { MemberAvatar } from "./MemberAvatar";
 import { topPosition } from "./position";
+import { activeProjects } from "./projects";
 import { useDeleteTicket, useUpdateTicket } from "./queries";
 import { TicketHistory } from "./TicketHistory";
 import { ProjectTag, TicketNumber } from "./TicketCard";
+import { TicketComments } from "./TicketComments";
 import { TicketImages } from "./TicketImages";
 import {
   COLUMNS,
@@ -317,6 +320,9 @@ function OpenTicketDrawer({
   const addImages = useAddImages(ticket.id);
   const panel = useRef<HTMLDivElement>(null);
   const project = board.projects.find((p) => p.slug === ticket.projectSlug);
+  const projectChoices = activeProjects(board.projects);
+  if (project && !projectChoices.includes(project))
+    projectChoices.push(project);
   const save = (patch: TicketPatch) => update.mutate({ id: ticket.id, patch });
 
   useEffect(() => {
@@ -420,6 +426,27 @@ function OpenTicketDrawer({
           <Editable.Input />
         </Editable.Root>
 
+        <Stack gap="1.5">
+          <FieldLabel htmlFor="ticket-project">Projet</FieldLabel>
+          <NativeSelect.Root size="sm">
+            <NativeSelect.Field
+              id="ticket-project"
+              value={ticket.projectSlug}
+              onChange={(event) => {
+                const projectSlug = event.target.value;
+                if (projectSlug !== ticket.projectSlug) save({ projectSlug });
+              }}
+            >
+              {projectChoices.map((p) => (
+                <option key={p.slug} value={p.slug}>
+                  {p.name}
+                </option>
+              ))}
+            </NativeSelect.Field>
+            <NativeSelect.Indicator />
+          </NativeSelect.Root>
+        </Stack>
+
         <Section title="Colonne">
           <StatusPicker
             value={ticket.status}
@@ -490,6 +517,10 @@ function OpenTicketDrawer({
 
         <Section title="Images">
           <TicketImages ticketId={ticket.id} />
+        </Section>
+
+        <Section title="Commentaires">
+          <TicketComments ticketId={ticket.id} members={board.members} />
         </Section>
 
         <Section title="Historique">

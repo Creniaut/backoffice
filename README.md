@@ -112,6 +112,10 @@ insert into tickets (project_slug, title, description, status, priority, difficu
 values ('<slug>', '<titre>', '<description>', 'idea', '<high|medium|low>', '<easy|medium|hard>',
   (select coalesce(min(position), 0) - 1 from tickets where status = 'idea'));
 
+-- Commentaires d'un ticket, et en ajouter un (signé « Claude »)
+select author, body, created_at from ticket_comments where ticket_id = <id> order by created_at;
+insert into ticket_comments (ticket_id, body) values (<id>, '<commentaire>');
+
 -- Compléter un ticket existant
 update tickets set description = '<description>' where id = <id>;
 
