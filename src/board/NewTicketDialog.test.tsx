@@ -68,7 +68,7 @@ it("« Nouveau ticket » on /todo prefills Colonne = À faire and no project", a
   expect(within(dialog).getByLabelText("Projet")).toHaveValue("");
 });
 
-it("« Créer » stays disabled until title and project are set", async () => {
+it("« Créer » stays disabled until title, project and type are set", async () => {
   renderAt("/todo");
   await userEvent.click(
     await screen.findByRole("button", { name: "Nouveau ticket" }),
@@ -83,6 +83,8 @@ it("« Créer » stays disabled until title and project are set", async () => {
   );
   expect(create).toBeDisabled();
   await userEvent.type(within(dialog).getByLabelText("Titre"), "Nouveau sujet");
+  expect(create).toBeDisabled();
+  await userEvent.selectOptions(within(dialog).getByLabelText("Type"), "bug");
   expect(create).toBeEnabled();
 });
 
@@ -103,6 +105,10 @@ it("creating inserts at the top of the column and opens the new ticket", async (
   );
   await userEvent.type(within(dialog).getByLabelText("Description"), "Détails");
   await userEvent.selectOptions(
+    within(dialog).getByLabelText("Type"),
+    "feature",
+  );
+  await userEvent.selectOptions(
     within(dialog).getByLabelText("Qui s'en occupe"),
     "ec@example.com",
   );
@@ -122,6 +128,7 @@ it("creating inserts at the top of the column and opens the new ticket", async (
       position: 1,
       priority: null,
       difficulty: null,
+      type: "feature",
     }),
   );
   await vi.waitFor(() =>
@@ -144,6 +151,7 @@ it("creating sends the chosen priority and difficulty", async () => {
   );
   const dialog = await screen.findByRole("dialog");
   await userEvent.type(within(dialog).getByLabelText("Titre"), "Prioritaire");
+  await userEvent.selectOptions(within(dialog).getByLabelText("Type"), "tech");
   await userEvent.selectOptions(
     within(dialog).getByLabelText("Priorité"),
     "high",
@@ -177,4 +185,31 @@ it("« Projet » does not list archived projects", async () => {
     .getAllByRole("option")
     .map((o) => o.getAttribute("value"));
   expect(options).toEqual(["", "back-office"]);
+});
+
+it("a ticket in « Retours utilisateurs » needs no type", async () => {
+  vi.mocked(fetchBoard).mockResolvedValue({
+    projects: [
+      ...projects,
+      {
+        slug: "retours-utilisateurs",
+        name: "Retours utilisateurs",
+        color: "oklch(0.6 0.13 25)",
+        archivedAt: null,
+      },
+    ],
+    members,
+    tickets,
+  });
+  renderAt("/todo");
+  await userEvent.click(
+    await screen.findByRole("button", { name: "Nouveau ticket" }),
+  );
+  const dialog = await screen.findByRole("dialog");
+  await userEvent.type(within(dialog).getByLabelText("Titre"), "Avis");
+  await userEvent.selectOptions(
+    within(dialog).getByLabelText("Projet"),
+    "retours-utilisateurs",
+  );
+  expect(within(dialog).getByRole("button", { name: "Créer" })).toBeEnabled();
 });

@@ -94,7 +94,7 @@ async function run() {
   );
 
   const seeded = await one(
-    "insert into tickets (project_slug, title) values ('notia', 'check-db') returning id",
+    "insert into tickets (project_slug, title, type) values ('notia', 'check-db', 'tech') returning id",
   );
   await client.query(
     "insert into ticket_images (ticket_id, path) values ($1, 'check-db/x.png')",
@@ -141,7 +141,7 @@ async function run() {
 
   await mustFail(
     "intruder insert ticket",
-    "insert into tickets (project_slug, title) values ('notia', 'intrus')",
+    "insert into tickets (project_slug, title, type) values ('notia', 'intrus', 'tech')",
   );
   await mustFail(
     "intruder upload",
@@ -190,7 +190,7 @@ async function run() {
   ok("member reads everything");
 
   const created = await one(
-    "insert into tickets (project_slug, title) values ('notia', 'check-db membre') returning id, last_actor",
+    "insert into tickets (project_slug, title, type) values ('notia', 'check-db membre', 'tech') returning id, last_actor",
   );
   assert(
     created.last_actor === memberEmail,
@@ -259,7 +259,7 @@ async function run() {
   );
   await mustFail(
     "ticket in archived project",
-    "insert into tickets (project_slug, title) values ('check-db-projet', 'x')",
+    "insert into tickets (project_slug, title, type) values ('check-db-projet', 'x', 'tech')",
     [],
     "P0001",
   );
@@ -273,7 +273,7 @@ async function run() {
     "update projects set archived_at = null where slug = 'check-db-projet'",
   );
   await client.query(
-    "insert into tickets (project_slug, title) values ('check-db-projet', 'restauré')",
+    "insert into tickets (project_slug, title, type) values ('check-db-projet', 'restauré', 'tech')",
   );
   ok("member manages projects");
 
@@ -283,7 +283,7 @@ async function run() {
   );
   await mustFail(
     "claude ticket in archived project",
-    "insert into tickets (project_slug, title) values ('check-db-projet', 'x')",
+    "insert into tickets (project_slug, title, type) values ('check-db-projet', 'x', 'tech')",
     [],
     "P0001",
   );
@@ -385,6 +385,31 @@ async function run() {
     "un changement de position seul crée un événement",
   );
   ok("assignment and edit are logged");
+
+  await mustFail(
+    "ticket without type",
+    "insert into tickets (project_slug, title) values ('notia', 'sans type')",
+    [],
+    "P0001",
+  );
+  const feedbackWithoutType = await one(
+    "insert into tickets (project_slug, title) values ('retours-utilisateurs', 'avis sans type') returning type",
+  );
+  assert(feedbackWithoutType.type === null, "un avis sans type est refusé");
+  ok("type required at creation, except for user feedback");
+
+  for (const patch of ["type = 'bug'", "project_slug = 'back-office'"]) {
+    const count = await eventCount(created.id);
+    await client.query(`update tickets set ${patch} where id = $1`, [
+      created.id,
+    ]);
+    assert(
+      (await eventCount(created.id)) === count + 1 &&
+        (await lastEvent(created.id)).kind === "edited",
+      `${patch} n'est pas inscrit comme edited`,
+    );
+  }
+  ok("type and project changes are logged");
 
   await checkUserFeedback();
 }

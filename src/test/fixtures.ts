@@ -44,6 +44,7 @@ export function makeTicket(
     commentCount: 0,
     priority: null,
     difficulty: null,
+    type: null,
     ...extra,
   };
 }

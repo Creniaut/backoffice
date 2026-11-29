@@ -216,6 +216,7 @@ it("« Priorité » keeps the checked levels, « Sans priorité » included, and
     "2",
   );
   expect(JSON.parse(localStorage.getItem("board-filters") ?? "")).toEqual({
+    types: [],
     priorities: ["high", "none"],
     difficulties: [],
     assignees: [],
@@ -279,6 +280,7 @@ it("« Effacer les filtres » shows every ticket again", async () => {
     screen.queryByRole("button", { name: "Effacer les filtres" }),
   ).not.toBeInTheDocument();
   expect(JSON.parse(localStorage.getItem("board-filters") ?? "")).toEqual({
+    types: [],
     priorities: [],
     difficulties: [],
     assignees: [],
@@ -303,6 +305,7 @@ it("« Tout afficher » clears its own menu and keeps the other filter", async (
   );
   expect(laneTitles("À faire")).toEqual(["Sans niveau", "Haute ailleurs"]);
   expect(JSON.parse(localStorage.getItem("board-filters") ?? "")).toEqual({
+    types: [],
     priorities: [],
     difficulties: ["none"],
     assignees: [],
@@ -340,6 +343,7 @@ it("« Personne » keeps the checked members, « Non assigné » included", asyn
     "2",
   );
   expect(JSON.parse(localStorage.getItem("board-filters") ?? "")).toEqual({
+    types: [],
     priorities: [],
     difficulties: [],
     assignees: ["cb@example.com", "none"],
@@ -596,4 +600,20 @@ it("a blocked ticket opens the « Bloqué » column", async () => {
   renderAt("/todo");
   await screen.findByRole("region", { name: "Bloqué" });
   expect(laneTitles("Bloqué")).toEqual(["Attend un arbitrage"]);
+});
+
+it("« Type » keeps the checked types", async () => {
+  vi.mocked(fetchBoard).mockResolvedValue({
+    projects,
+    members,
+    tickets: [
+      makeTicket(80, "notia", "todo", 0, "Un bug", { type: "bug" }),
+      makeTicket(81, "notia", "todo", 1, "Une idée", { type: "feature" }),
+      makeTicket(82, "notia", "todo", 2, "Sans type"),
+    ],
+  });
+  renderAt("/todo");
+  await screen.findByRole("heading", { level: 3, name: "Un bug" });
+  await check(/^Type/, /^Type : Bug/);
+  expect(laneTitles("À faire")).toEqual(["Un bug"]);
 });

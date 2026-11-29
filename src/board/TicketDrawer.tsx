@@ -33,6 +33,7 @@ import {
   COLUMNS,
   DIFFICULTIES,
   PRIORITIES,
+  TYPES,
   type Board,
   type Member,
   type Status,
@@ -455,6 +456,15 @@ function OpenTicketDrawer({
             onChange={(status) =>
               save({ status, position: topPosition(board.tickets, status) })
             }
+          />
+        </Section>
+
+        <Section title="Type">
+          <LevelPicker
+            label="Type"
+            options={TYPES}
+            value={ticket.type}
+            onChange={(type) => save({ type })}
           />
         </Section>
 

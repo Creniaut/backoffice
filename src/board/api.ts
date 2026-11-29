@@ -13,6 +13,7 @@ import type {
   TicketEvent,
   TicketImage,
   TicketPatch,
+  TicketType,
 } from "./types";
 
 const BUCKET = "ticket-images";
@@ -53,6 +54,7 @@ interface TicketRow {
   last_actor: string;
   priority?: Priority | null;
   difficulty?: Difficulty | null;
+  type?: TicketType | null;
   ticket_images?: Array<{ count: number }>;
   ticket_comments?: Array<{ count: number }>;
 }
@@ -101,6 +103,7 @@ function toTicket(row: TicketRow): Ticket {
     commentCount: row.ticket_comments?.[0]?.count ?? 0,
     priority: row.priority ?? null,
     difficulty: row.difficulty ?? null,
+    type: row.type ?? null,
   };
 }
 
@@ -115,6 +118,7 @@ function toRow(patch: TicketPatch): Record<string, unknown> {
     position: "position",
     priority: "priority",
     difficulty: "difficulty",
+    type: "type",
   };
   return Object.fromEntries(
     Object.entries(patch).map(([key, value]) => [
@@ -202,6 +206,7 @@ export async function createTicket(input: {
   position: number;
   priority?: Priority | null;
   difficulty?: Difficulty | null;
+  type?: TicketType | null;
 }): Promise<Ticket> {
   const row = unwrap<TicketRow>(
     await supabase
@@ -215,6 +220,7 @@ export async function createTicket(input: {
         position: input.position,
         priority: input.priority ?? null,
         difficulty: input.difficulty ?? null,
+        type: input.type ?? null,
       })
       .select(TICKET_COLUMNS)
       .single(),

@@ -87,11 +87,13 @@ describe("readFilters", () => {
 
   it("returns the stored filters", () => {
     writeFilters({
+      types: ["bug"],
       priorities: ["high", "none"],
       difficulties: ["easy"],
       assignees: ["ana@example.com", "none"],
     });
     expect(readFilters()).toEqual({
+      types: ["bug"],
       priorities: ["high", "none"],
       difficulties: ["easy"],
       assignees: ["ana@example.com", "none"],
@@ -108,6 +110,7 @@ describe("readFilters", () => {
       }),
     );
     expect(readFilters()).toEqual({
+      types: [],
       priorities: ["high"],
       difficulties: [],
       assignees: ["ana@example.com"],
