@@ -17,11 +17,9 @@ import {
   typeChoices,
   typeRequiredFor,
 } from "./settings";
-import { useCreateTicket } from "./queries";
+import { useCreateTicket, useLists } from "./queries";
 import {
-  DIFFICULTIES,
   FEEDBACK_PROJECT,
-  PRIORITIES,
   type Board,
   type Difficulty,
   type Priority,
@@ -64,6 +62,7 @@ export function NewTicketDialog({
   onCreated: (id: number) => void;
 }) {
   const create = useCreateTicket();
+  const lists = useLists();
   const [title, setTitle] = useState("");
   const [project, setProject] = useState(projectSlug ?? "");
   const [status, setStatus] = useState<Status>(initialStatus);
@@ -156,7 +155,7 @@ export function NewTicketDialog({
                           <option value="">
                             {typeRequired ? "Choisir un type" : "Aucun"}
                           </option>
-                          {typeChoices(settings).map((t) => (
+                          {typeChoices(lists.types, settings).map((t) => (
                             <option key={t.id} value={t.id}>
                               {t.label}
                             </option>
@@ -175,11 +174,13 @@ export function NewTicketDialog({
                           setStatus(event.target.value as Status)
                         }
                       >
-                        {statusChoices(settings, status).map((column) => (
-                          <option key={column.id} value={column.id}>
-                            {column.label}
-                          </option>
-                        ))}
+                        {statusChoices(lists.columns, settings, status).map(
+                          (column) => (
+                            <option key={column.id} value={column.id}>
+                              {column.label}
+                            </option>
+                          ),
+                        )}
                       </NativeSelect.Field>
                       <NativeSelect.Indicator />
                     </NativeSelect.Root>
@@ -212,7 +213,7 @@ export function NewTicketDialog({
                           }
                         >
                           <option value="">Aucune</option>
-                          {PRIORITIES.map((p) => (
+                          {lists.priorities.map((p) => (
                             <option key={p.id} value={p.id}>
                               {p.label}
                             </option>
@@ -233,7 +234,7 @@ export function NewTicketDialog({
                           }
                         >
                           <option value="">Aucune</option>
-                          {DIFFICULTIES.map((d) => (
+                          {lists.difficulties.map((d) => (
                             <option key={d.id} value={d.id}>
                               {d.label}
                             </option>

@@ -12,13 +12,8 @@ import { menuContentStyle, menuItemStyle, menuTriggerStyle } from "./menuStyle";
 import { MemberAvatar } from "./MemberAvatar";
 import { fieldOn, type ProjectSettings } from "./settings";
 import { DifficultyTag, PriorityTag, TypeTag } from "./TicketCard";
-import {
-  DIFFICULTIES,
-  PRIORITIES,
-  TYPES,
-  type Member,
-  type Ticket,
-} from "./types";
+import { useLists } from "./queries";
+import type { Member, Ticket } from "./types";
 
 interface LevelOption<T extends string> {
   id: T;
@@ -162,6 +157,7 @@ export function FilterMenus({
   filters: BoardFilters;
   onChange: (filters: BoardFilters) => void;
 }) {
+  const lists = useLists();
   const assigneeOptions: LevelOption<string>[] = [
     ...members.map((member) => ({
       id: member.email,
@@ -175,7 +171,7 @@ export function FilterMenus({
     },
   ];
   const typeOptions: LevelOption<TypeChoice>[] = [
-    ...TYPES.map((t) => ({
+    ...lists.types.map((t) => ({
       id: t.id,
       label: <TypeTag type={t.id} />,
       count: tickets.filter((ticket) => ticket.type === t.id).length,
@@ -187,7 +183,7 @@ export function FilterMenus({
     },
   ];
   const priorityOptions: LevelOption<PriorityChoice>[] = [
-    ...PRIORITIES.map((p) => ({
+    ...lists.priorities.map((p) => ({
       id: p.id,
       label: <PriorityTag priority={p.id} />,
       count: tickets.filter((t) => t.priority === p.id).length,
@@ -199,7 +195,7 @@ export function FilterMenus({
     },
   ];
   const difficultyOptions: LevelOption<DifficultyChoice>[] = [
-    ...DIFFICULTIES.map((d) => ({
+    ...lists.difficulties.map((d) => ({
       id: d.id,
       label: <DifficultyTag difficulty={d.id} />,
       count: tickets.filter((t) => t.difficulty === d.id).length,

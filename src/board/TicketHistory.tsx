@@ -1,6 +1,6 @@
 import { Box, Flex, Spinner, Text } from "@chakra-ui/react";
 import { actorLabel, eventLabel, formatRelative } from "./format";
-import { useTicketEvents } from "./queries";
+import { useLists, useTicketEvents } from "./queries";
 import type { Member } from "./types";
 
 export function TicketHistory({
@@ -11,6 +11,7 @@ export function TicketHistory({
   members: Member[];
 }) {
   const events = useTicketEvents(ticketId);
+  const { columns } = useLists();
 
   if (events.isPending) return <Spinner size="sm" color="app.muted" />;
   if (events.isError) {
@@ -38,7 +39,7 @@ export function TicketHistory({
           >
             {actorLabel(event.actor, members)}
           </Text>
-          <Text as="span">{eventLabel(event, members)}</Text>
+          <Text as="span">{eventLabel(event, members, columns)}</Text>
           <Text
             as="span"
             ms="auto"

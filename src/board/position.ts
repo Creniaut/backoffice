@@ -34,7 +34,7 @@ export function resolveSortedDrop(
 export function resolveDrop(
   tickets: Ticket[],
   activeId: number,
-  target: { status: Status; overTicketId: number | null },
+  target: { status: Status; overTicketId: number | null; top?: boolean },
 ): { status: Status; position: number } | null {
   const active = tickets.find((t) => t.id === activeId);
   if (!active || target.overTicketId === activeId) return null;
@@ -46,7 +46,7 @@ export function resolveDrop(
     ? fullColumn.findIndex((t) => t.id === activeId)
     : -1;
 
-  let insertIndex = target.status === "done" ? 0 : column.length;
+  let insertIndex = target.top ? 0 : column.length;
   if (target.overTicketId !== null) {
     const overIndex = column.findIndex((t) => t.id === target.overTicketId);
     if (overIndex !== -1) {

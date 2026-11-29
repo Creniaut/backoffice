@@ -47,7 +47,7 @@ describe("resolveDrop", () => {
   it("drops on an empty column at 0", () => {
     const open = tickets.filter((t) => t.status !== "done");
     expect(
-      resolveDrop(open, 3, { status: "done", overTicketId: null }),
+      resolveDrop(open, 3, { status: "done", overTicketId: null, top: true }),
     ).toEqual({ status: "done", position: 0 });
   });
 
@@ -77,10 +77,18 @@ describe("resolveDrop", () => {
 
   it("puts a card dropped on the « Fait » column itself at the top", () => {
     expect(
-      resolveDrop(tickets, 1, { status: "done", overTicketId: null }),
+      resolveDrop(tickets, 1, {
+        status: "done",
+        overTicketId: null,
+        top: true,
+      }),
     ).toEqual({ status: "done", position: -1 });
     expect(
-      resolveDrop(tickets, 7, { status: "done", overTicketId: null }),
+      resolveDrop(tickets, 7, {
+        status: "done",
+        overTicketId: null,
+        top: true,
+      }),
     ).toBeNull();
   });
 

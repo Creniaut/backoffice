@@ -1,12 +1,5 @@
-import {
-  DIFFICULTIES,
-  PRIORITIES,
-  TYPES,
-  type Difficulty,
-  type Priority,
-  type Ticket,
-  type TicketType,
-} from "./types";
+import { DEFAULT_LISTS } from "./lists";
+import type { Difficulty, Priority, Ticket, TicketType } from "./types";
 
 export const NONE = "none";
 
@@ -29,13 +22,12 @@ export const NO_FILTERS: BoardFilters = {
 };
 
 const STORAGE_KEY = "board-filters";
-const TYPE_CHOICES: TypeChoice[] = [...TYPES.map((t) => t.id), NONE];
 const PRIORITY_CHOICES: PriorityChoice[] = [
-  ...PRIORITIES.map((p) => p.id),
+  ...DEFAULT_LISTS.priorities.map((p) => p.id),
   NONE,
 ];
 const DIFFICULTY_CHOICES: DifficultyChoice[] = [
-  ...DIFFICULTIES.map((d) => d.id),
+  ...DEFAULT_LISTS.difficulties.map((d) => d.id),
   NONE,
 ];
 
@@ -87,7 +79,7 @@ export function readFilters(): BoardFilters {
       unknown
     >;
     return {
-      types: known(types, TYPE_CHOICES),
+      types: strings(types),
       priorities: known(priorities, PRIORITY_CHOICES),
       difficulties: known(difficulties, DIFFICULTY_CHOICES),
       assignees: strings(assignees),

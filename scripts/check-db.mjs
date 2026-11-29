@@ -19,6 +19,9 @@ const TABLES = [
   "ticket_images",
   "ticket_comments",
   "project_settings",
+  "statuses",
+  "ticket_types",
+  "level_labels",
 ];
 const BUCKET_OBJECTS =
   "select count(*)::int as n from storage.objects where bucket_id = 'ticket-images'";
@@ -106,6 +109,9 @@ async function run() {
   );
   await client.query(
     "insert into project_settings (project_slug) values ('back-office') on conflict (project_slug) do nothing",
+  );
+  await client.query(
+    "insert into level_labels (kind, key, label) values ('priority', 'high', 'Haute') on conflict (kind, key) do nothing",
   );
   const claudeComment = await one(
     "insert into ticket_comments (ticket_id, body) values ($1, 'check-db') returning id, author",
@@ -382,11 +388,17 @@ async function run() {
     );
   }
   const order = await one(
-    "select enum_range(null::ticket_status)::text[] as statuses",
+    "select array_agg(key order by position)::text[] as statuses from statuses where key in ('idea', 'todo', 'doing', 'blocked', 'review', 'done')",
   );
   assert(
     order.statuses.join() === "idea,todo,doing,blocked,review,done",
     `ordre des statuts : ${order.statuses.join()}`,
+  );
+  await mustFail(
+    "unknown status",
+    "update tickets set status = 'inconnu' where id = $1",
+    [created.id],
+    "23503",
   );
   ok("blocked and review are statuses, before done");
 
@@ -450,7 +462,78 @@ async function run() {
   }
   ok("type and project changes are logged");
 
+  await checkLists(memberEmail);
   await checkUserFeedback();
+}
+
+async function checkLists(memberEmail) {
+  await as(INTRUDER);
+  await mustFail(
+    "intruder adds a status",
+    "insert into statuses (key, label, color, position) values ('intrus', 'I', 'x', 99)",
+  );
+  await as(memberEmail);
+  await client.query(
+    "insert into statuses (key, label, color, position) values ('check-db-etat', 'Check', 'oklch(0.5 0.1 200)', 99)",
+  );
+  await client.query(
+    "update statuses set label = 'Check 2', closed = true where key = 'check-db-etat'",
+  );
+  await mustFail(
+    "member sets builtin",
+    "insert into statuses (key, label, color, position, builtin) values ('faux', 'F', 'x', 99, true)",
+  );
+  await mustFail(
+    "member renames a key",
+    "update statuses set key = 'autre' where key = 'check-db-etat'",
+  );
+  const used = await one(
+    "insert into tickets (project_slug, title, type, status) values ('notia', 'dans un nouvel état', 'tech', 'check-db-etat') returning id",
+  );
+  await mustFail(
+    "delete a status still used",
+    "delete from statuses where key = 'check-db-etat'",
+    [],
+    "23503",
+  );
+  const builtin = await client.query(
+    "delete from statuses where key = 'done'",
+  );
+  assert(builtin.rowCount === 0, "un membre supprime un état de base");
+  await client.query("delete from tickets where id = $1", [used.id]);
+  const removed = await client.query(
+    "delete from statuses where key = 'check-db-etat'",
+  );
+  assert(removed.rowCount === 1, "un état inutilisé ne se supprime pas");
+  ok("members edit statuses; base and used ones stay");
+
+  await client.query(
+    "insert into ticket_types (key, label, icon, position) values ('check-db-type', 'Contenu', 'megaphone', 99)",
+  );
+  await client.query(
+    "insert into tickets (project_slug, title, type) values ('notia', 'bug check-db', 'bug')",
+  );
+  await mustFail(
+    "delete a type still used",
+    "delete from ticket_types where key = 'bug'",
+    [],
+    "23503",
+  );
+  const typeRemoved = await client.query(
+    "delete from ticket_types where key = 'check-db-type'",
+  );
+  assert(typeRemoved.rowCount === 1, "un type inutilisé ne se supprime pas");
+  await mustFail(
+    "unknown level key",
+    "insert into level_labels (kind, key, label) values ('priority', 'urgent', 'U')",
+    [],
+    "23514",
+  );
+  await client.query(
+    "insert into level_labels (kind, key, label) values ('difficulty', 'hard', 'Costaud') on conflict (kind, key) do update set label = excluded.label",
+  );
+  ok("members edit types and level labels");
+  await asClaude();
 }
 
 const FEEDBACK_PROJECT = "retours-utilisateurs";

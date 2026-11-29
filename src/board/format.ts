@@ -1,4 +1,5 @@
-import { COLUMNS, type Member, type Ticket, type TicketEvent } from "./types";
+import { closedStatuses, DEFAULT_LISTS, type Column } from "./lists";
+import type { Member, Ticket, TicketEvent } from "./types";
 
 const MONTHS = [
   "janv.",
@@ -92,12 +93,16 @@ export function actorLabel(actor: string, members: Member[]): string {
   return members.find((m) => m.email === actor)?.name ?? actor;
 }
 
-export function eventLabel(event: TicketEvent, members: Member[]): string {
+export function eventLabel(
+  event: TicketEvent,
+  members: Member[],
+  columns: Column[] = DEFAULT_LISTS.columns,
+): string {
   switch (event.kind) {
     case "created":
       return "Créé";
     case "moved": {
-      const column = COLUMNS.find((c) => c.id === event.detail);
+      const column = columns.find((c) => c.id === event.detail);
       return column ? `Déplacé vers ${column.label}` : "Déplacé";
     }
     case "assigned":
@@ -173,6 +178,10 @@ export function matchesSearch(ticket: Ticket, query: string): boolean {
   return words.every((word) => haystack.includes(word));
 }
 
-export function openTickets(tickets: Ticket[]): Ticket[] {
-  return tickets.filter((t) => t.status !== "done");
+export function openTickets(
+  tickets: Ticket[],
+  columns: Column[] = DEFAULT_LISTS.columns,
+): Ticket[] {
+  const closed = closedStatuses(columns);
+  return tickets.filter((t) => !closed.has(t.status));
 }
