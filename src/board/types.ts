@@ -49,6 +49,7 @@ export interface Ticket {
   updatedAt: string;
   lastActor: string;
   imageCount: number;
+  commentCount: number;
   priority: Priority | null;
   difficulty: Difficulty | null;
 }
@@ -81,6 +82,7 @@ export interface Board {
 export type TicketPatch = Partial<
   Pick<
     Ticket,
+    | "projectSlug"
     | "title"
     | "description"
     | "status"
@@ -91,3 +93,11 @@ export type TicketPatch = Partial<
     | "difficulty"
   >
 >;
+
+export interface TicketComment {
+  id: number;
+  ticketId: number;
+  author: string;
+  body: string;
+  createdAt: string;
+}

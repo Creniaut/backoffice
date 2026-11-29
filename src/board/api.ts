@@ -9,6 +9,7 @@ import type {
   Project,
   Status,
   Ticket,
+  TicketComment,
   TicketEvent,
   TicketImage,
   TicketPatch,
@@ -16,7 +17,7 @@ import type {
 
 const BUCKET = "ticket-images";
 const SIGNED_URL_SECONDS = 3600;
-const TICKET_COLUMNS = "*, ticket_images(count)";
+const TICKET_COLUMNS = "*, ticket_images(count), ticket_comments(count)";
 
 const UNIQUE_VIOLATION = "23505";
 
@@ -53,6 +54,7 @@ interface TicketRow {
   priority?: Priority | null;
   difficulty?: Difficulty | null;
   ticket_images?: Array<{ count: number }>;
+  ticket_comments?: Array<{ count: number }>;
 }
 
 interface EventRow {
@@ -96,6 +98,7 @@ function toTicket(row: TicketRow): Ticket {
     updatedAt: row.updated_at,
     lastActor: row.last_actor,
     imageCount: row.ticket_images?.[0]?.count ?? 0,
+    commentCount: row.ticket_comments?.[0]?.count ?? 0,
     priority: row.priority ?? null,
     difficulty: row.difficulty ?? null,
   };
@@ -103,6 +106,7 @@ function toTicket(row: TicketRow): Ticket {
 
 function toRow(patch: TicketPatch): Record<string, unknown> {
   const columns: Record<keyof TicketPatch, string> = {
+    projectSlug: "project_slug",
     title: "title",
     description: "description",
     status: "status",
@@ -320,4 +324,64 @@ export async function uploadImage(ticketId: number, file: File): Promise<void> {
 export async function deleteImage(image: TicketImage): Promise<void> {
   unwrap(await supabase.storage.from(BUCKET).remove([image.path]));
   unwrap(await supabase.from("ticket_images").delete().eq("id", image.id));
+}
+
+interface CommentRow {
+  id: number;
+  ticket_id: number;
+  author: string;
+  body: string;
+  created_at: string;
+}
+
+function toComment(row: CommentRow): TicketComment {
+  return {
+    id: row.id,
+    ticketId: row.ticket_id,
+    author: row.author,
+    body: row.body,
+    createdAt: row.created_at,
+  };
+}
+
+export async function fetchComments(
+  ticketId: number,
+): Promise<TicketComment[]> {
+  const rows =
+    unwrap<CommentRow[]>(
+      await supabase
+        .from("ticket_comments")
+        .select("*")
+        .eq("ticket_id", ticketId)
+        .order("created_at"),
+    ) ?? [];
+  return rows.map(toComment);
+}
+
+export async function addComment(
+  ticketId: number,
+  body: string,
+): Promise<TicketComment> {
+  return toComment(
+    unwrap<CommentRow>(
+      await supabase
+        .from("ticket_comments")
+        .insert({ ticket_id: ticketId, body })
+        .select("*")
+        .single(),
+    ),
+  );
+}
+
+export async function deleteComment(id: number): Promise<void> {
+  ensureRows(
+    unwrap(
+      await supabase.from("ticket_comments").delete().eq("id", id).select("id"),
+    ),
+  );
+}
+
+export async function fetchCurrentEmail(): Promise<string | null> {
+  const { data } = await supabase.auth.getSession();
+  return data.session?.user.email?.toLowerCase() ?? null;
 }

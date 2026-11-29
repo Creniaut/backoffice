@@ -26,7 +26,7 @@ Le tableau est le premier module d'un **petit back-office global à l'organisati
 - Autres modules du back-office (seulement une barre de navigation prête à en recevoir).
 - Gestion des projets dans l'interface : ils s'ajoutent en SQL (par Claude), il y en aura 2 au départ.
 - Colonnes différentes selon le projet, modèles de tableaux. Une seule liste de colonnes pour tous.
-- Temps réel, notifications, commentaires, échéances, priorités, étiquettes.
+- Temps réel, notifications, échéances, étiquettes.
 - Lien automatique avec GitHub (issues, PR) : le lien de PR se saisit à la main ou par Claude.
 - Claude n'ajoute ni ne lit les images.
 
@@ -63,10 +63,11 @@ Le tableau est le premier module d'un **petit back-office global à l'organisati
 - **Filtre par projet** dans l'adresse : `/todo` = tous les projets, `/todo/<slug>` = un projet (`/todo/notia`). Boutons « Tous les projets / Notia / Back-office » avec le nombre de tickets ouverts (« Fait » non compté : le compteur dit ce qui reste). `/` redirige vers `/todo`.
 - **Recherche** : un champ filtre les tickets du projet affiché sur le titre, la description et le numéro (`#42`), sans tenir compte des accents ni de la casse ; tous les mots doivent figurer. Non mémorisée, vidée aussi par « Effacer les filtres ».
 - **Cases à cocher** : dans le tiroir, les lignes `- [ ]` / `- [x]` de la description sont des cases cliquables qui réécrivent la ligne et enregistrent la description.
-- **Détail** : volet à droite (plein écran sur téléphone) ouvert au clic sur une carte. Titre et description modifiables, colonne et responsable en listes déroulantes, images, historique (« Claude — Déplacé vers En cours — hier »).
+- **Détail** : volet à droite (plein écran sur téléphone) ouvert au clic sur une carte. Titre et description modifiables, projet (liste des projets actifs ; un projet archivé est refusé par la base), colonne et responsable en listes déroulantes, images, historique (« Claude — Déplacé vers En cours — hier »).
 - **Création** : bouton « Nouveau ticket » et « + » en tête de colonne (colonne pré-remplie ; projet pré-rempli si un filtre est actif).
 - **Suppression** d'un ticket par un membre, avec confirmation.
 - **Images** : ajout par collage (Ctrl+V) dans le volet, glisser-déposer d'un fichier sur le volet, ou bouton « Ajouter une image ». PNG, JPEG, WebP, GIF, 5 Mo max chacune. Vignettes dans le volet, agrandissement au clic, suppression possible.
+- **Commentaires** : section du volet sous les images, du plus ancien au plus récent, liens cliquables, compteur sur la carte. Ajout par « Commenter » ou Ctrl+Entrée. Pas de modification : son auteur peut le supprimer, personne d'autre. L'auteur est posé par la base (`current_actor()`), vérifié par la policy : un membre ne peut pas signer au nom d'un autre ; un commentaire par le connecteur est signé `claude`.
 
 ### Technique
 
@@ -94,6 +95,7 @@ Le tableau est le premier module d'un **petit back-office global à l'organisati
 | `tickets` | `id`, `project_slug` → projects, `title`, `description`, `status` (`idea`, `todo`, `doing`, `done`), `assignee_email` → members (nullable), `link` (nullable), `position` (ordre dans la colonne), `created_at`, `updated_at` |
 | `ticket_events` | `id`, `ticket_id` → tickets (cascade), `actor` (e-mail d'un membre ou `claude`), `kind` (`created`, `moved`, `assigned`, `edited`), `detail`, `at` |
 | `ticket_images` | `id`, `ticket_id` → tickets (cascade), `path` (objet Storage), `created_at`, `created_by` |
+| `ticket_comments` | `id`, `ticket_id` → tickets (cascade), `author` (e-mail d'un membre ou `claude`, par défaut `current_actor()`), `body` (1 à 10 000 caractères), `created_at` |
 
 L'historique est écrit par un **trigger** sur `tickets` (insertion et mise à jour), pas par le client.
 Acteur : l'e-mail du membre si la requête porte un JWT d'un membre, sinon `claude` (cas des requêtes SQL de Claude via le connecteur).

@@ -17,6 +17,7 @@ const TABLES = [
   "tickets",
   "ticket_events",
   "ticket_images",
+  "ticket_comments",
 ];
 const BUCKET_OBJECTS =
   "select count(*)::int as n from storage.objects where bucket_id = 'ticket-images'";
@@ -102,6 +103,14 @@ async function run() {
   await client.query(
     "insert into storage.objects (bucket_id, name) values ('ticket-images', 'check-db/x.png')",
   );
+  const claudeComment = await one(
+    "insert into ticket_comments (ticket_id, body) values ($1, 'check-db') returning id, author",
+    [seeded.id],
+  );
+  assert(
+    claudeComment.author === "claude",
+    `auteur sans JWT = ${claudeComment.author}`,
+  );
 
   await mustFail(
     "uppercase member e-mail",
@@ -165,6 +174,11 @@ async function run() {
     intruderRename.rowCount === 0,
     "un compte hors liste renomme un projet",
   );
+  await mustFail(
+    "intruder comments",
+    "insert into ticket_comments (ticket_id, body) values ($1, 'intrus')",
+    [seeded.id],
+  );
   ok("intruder cannot write");
 
   await as(memberEmail);
@@ -188,6 +202,42 @@ async function run() {
     `événement de création : ${JSON.stringify(createdEvent)}`,
   );
   ok("member writes");
+
+  const comment = await one(
+    "insert into ticket_comments (ticket_id, body) values ($1, 'commentaire') returning id, author",
+    [created.id],
+  );
+  assert(comment.author === memberEmail, `auteur = ${comment.author}`);
+  await mustFail(
+    "member comments as someone else",
+    "insert into ticket_comments (ticket_id, author, body) values ($1, 'claude', 'faux')",
+    [created.id],
+  );
+  await mustFail(
+    "blank comment",
+    "insert into ticket_comments (ticket_id, body) values ($1, '   ')",
+    [created.id],
+    "23514",
+  );
+  await mustFail(
+    "member edits a comment",
+    "update ticket_comments set body = 'modifié' where id = $1",
+    [comment.id],
+  );
+  const othersDelete = await client.query(
+    "delete from ticket_comments where id = $1",
+    [claudeComment.id],
+  );
+  assert(
+    othersDelete.rowCount === 0,
+    "un membre supprime le commentaire d'un autre",
+  );
+  const ownDelete = await client.query(
+    "delete from ticket_comments where id = $1",
+    [comment.id],
+  );
+  assert(ownDelete.rowCount === 1, "un membre ne supprime pas son commentaire");
+  ok("comments are signed and only their author deletes them");
 
   await client.query(
     "insert into projects (slug, name, color) values ('check-db-projet', 'Check', 'oklch(0.55 0.14 145)')",

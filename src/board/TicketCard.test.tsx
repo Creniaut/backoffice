@@ -92,3 +92,15 @@ it("shows the ticket number", () => {
   renderCard(tickets.find((t) => t.id === 7)!);
   expect(screen.getByText("#7")).toHaveAttribute("title", "Ticket n° 7");
 });
+
+it("shows the comment count only when there are comments", () => {
+  renderCard(
+    makeTicket(90, "notia", "todo", 0, "Commenté", { commentCount: 2 }),
+  );
+  expect(screen.getByLabelText("2 commentaires")).toBeInTheDocument();
+});
+
+it("hides the comment count without comments", () => {
+  renderCard(makeTicket(91, "notia", "todo", 0, "Muet"));
+  expect(screen.queryByLabelText(/commentaire/)).not.toBeInTheDocument();
+});
