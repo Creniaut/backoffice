@@ -57,7 +57,7 @@ Le tableau est le premier module d'un **petit back-office global à l'organisati
 
 ### Fonctionnel (validé sur la maquette)
 
-- **Colonnes**, dans cet ordre : Idées, À faire, En cours, Fait. Fixes, communes à tous les projets.
+- **Colonnes**, dans cet ordre : Idées, À faire, En cours, Bloqué, À valider, Fait. Fixes, communes à tous les projets. « Bloqué » (attend un arbitrage) ne s'affiche que s'il contient un ticket visible ; on y envoie un ticket depuis le choix « Colonne » du détail. « À valider » : déployé, reste la vérification visuelle ou un test par un membre. Le choix « Colonne » (détail, téléphone) passe en grille de 3 par ligne.
 - **Ticket** : titre, description (texte simple, liens cliquables), projet, colonne, responsable (un des deux membres ou personne), lien facultatif (PR, doc), images.
 - **Carte** : pastille et nom du projet, titre, avatar du responsable, lien court (ex. « PR #148 »), indicateur d'images, et « Claude · hier » quand la dernière modification vient de Claude.
 - **Filtre par projet** dans l'adresse : `/todo` = tous les projets, `/todo/<slug>` = un projet (`/todo/notia`). Boutons « Tous les projets / Notia / Back-office » avec le nombre de tickets ouverts (« Fait » non compté : le compteur dit ce qui reste). `/` redirige vers `/todo`.
@@ -112,7 +112,7 @@ Données initiales : `members` (les deux comptes Google des membres, e-mails fou
 - **Règles d'usage**, à ajouter dans le `CLAUDE.md` de chaque projet concerné (d'abord notia, avec le slug du projet) :
   - le tableau porte les gros sujets des membres ; `tasks/todo.md` reste le carnet de détails de Claude ;
   - consulter le tableau quand un membre en parle ou quand le travail commencé correspond à un ticket ;
-  - passer un ticket en « En cours » quand son travail commence, en « Fait » quand la PR est fusionnée (renseigner `link`) ;
+  - passer un ticket en « En cours » quand son travail commence, en « Bloqué » s'il attend un arbitrage, en « À valider » une fois déployé s'il reste une vérification, en « Fait » ensuite (renseigner `link`) ;
   - ne créer un ticket que sur demande ; sinon le proposer en fin de session sans l'ajouter ;
   - ne jamais supprimer un ticket ni changer son responsable.
 - Ces règles sont dans le repo de chaque projet, donc partagées entre les deux machines.

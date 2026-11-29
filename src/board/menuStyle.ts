@@ -33,3 +33,10 @@ export const menuItemStyle = {
   color: "app.ink",
   _highlighted: { bg: "app.lane" },
 } as const;
+
+export const segmentGridStyle = {
+  display: "grid",
+  gridTemplateColumns: "repeat(3, minmax(0, 1fr))",
+  rowGap: "1",
+  css: { "& [data-part=item]::before": { display: "none" } },
+} as const;

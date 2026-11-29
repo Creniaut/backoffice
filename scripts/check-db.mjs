@@ -331,6 +331,26 @@ async function run() {
   );
   ok("claude is the actor without JWT");
 
+  for (const status of ["blocked", "review"]) {
+    await client.query("update tickets set status = $1 where id = $2", [
+      status,
+      created.id,
+    ]);
+    const event = await lastEvent(created.id);
+    assert(
+      event.kind === "moved" && event.detail === status,
+      `passage en ${status} : ${JSON.stringify(event)}`,
+    );
+  }
+  const order = await one(
+    "select enum_range(null::ticket_status)::text[] as statuses",
+  );
+  assert(
+    order.statuses.join() === "idea,todo,doing,blocked,review,done",
+    `ordre des statuts : ${order.statuses.join()}`,
+  );
+  ok("blocked and review are statuses, before done");
+
   await client.query("update tickets set assignee_email = $1 where id = $2", [
     memberEmail,
     created.id,
