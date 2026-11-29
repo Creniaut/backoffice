@@ -573,3 +573,27 @@ it("« Effacer les filtres » also clears the search", async () => {
   expect(search).toHaveValue("");
   expect(titles()).toHaveLength(tickets.length);
 });
+
+it("« Bloqué » only shows when a ticket is blocked, « À valider » always", async () => {
+  renderAt("/todo");
+  expect(
+    await screen.findByRole("region", { name: "À valider" }),
+  ).toBeInTheDocument();
+  expect(
+    screen.queryByRole("region", { name: "Bloqué" }),
+  ).not.toBeInTheDocument();
+});
+
+it("a blocked ticket opens the « Bloqué » column", async () => {
+  vi.mocked(fetchBoard).mockResolvedValue({
+    projects,
+    members,
+    tickets: [
+      ...tickets,
+      makeTicket(70, "notia", "blocked", 0, "Attend un arbitrage"),
+    ],
+  });
+  renderAt("/todo");
+  await screen.findByRole("region", { name: "Bloqué" });
+  expect(laneTitles("Bloqué")).toEqual(["Attend un arbitrage"]);
+});

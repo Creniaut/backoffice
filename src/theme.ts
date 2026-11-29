@@ -48,6 +48,8 @@ const config = defineConfig({
           idea: { value: "oklch(0.7 0.01 255)" },
           todo: { value: "oklch(0.6 0.12 252)" },
           doing: { value: "oklch(0.72 0.14 75)" },
+          blocked: { value: "oklch(0.6 0.18 25)" },
+          review: { value: "oklch(0.6 0.14 300)" },
           done: { value: "oklch(0.62 0.12 150)" },
         },
         priority: {

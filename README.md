@@ -71,7 +71,11 @@ Slug de ce projet : `<slug>`. Tableau : https://todo.notias.fr/todo/<slug> (repo
   chercher un ticket qui en parle déjà et le mettre à jour (description, colonne), sinon en créer un.
   « Idées » pour une piste pas encore décidée, « À faire » pour un travail décidé. Le signaler dans la réponse (titre et colonne).
 - Au début d'un travail, chercher le ticket qui y correspond et le passer en « En cours ».
-- Quand le travail est sur `main` : le ticket passe en « Fait » avec son `link` (la PR fusionnée, ou le commit sans PR).
+- Si le travail attend une décision d'un membre (choix, arbitrage) : le ticket passe en « Bloqué » (`blocked`),
+  la question en commentaire du ticket ; il revient en « En cours » une fois tranché.
+- Quand le travail est sur `main` et déployé : « À valider » (`review`) avec son `link` (la PR fusionnée, ou le commit sans PR)
+  s'il reste une vérification visuelle ou un test par un membre ; « Fait » une fois validé, ou directement si rien n'est à vérifier.
+  Claude passe un ticket « À valider » en « Fait » seulement s'il a fait la vérification lui-même ; sinon il laisse la main au membre.
   Une décision qui compte (choix, compromis, raison d'une contrainte) va dans la doc du projet, dans la partie concernée.
   Pas de journal de ce qui est fait : le tableau et les PR en tiennent lieu.
 - Titre court qui dit ce qui change. Description : le besoin et la piste en 1 à 3 phrases, puis le détail utile au travail
@@ -123,7 +127,11 @@ update tickets set status = 'doing',
   position = (select coalesce(min(position), 0) - 1 from tickets where status = 'doing')
 where id = <id>;
 
-update tickets set status = 'done', link = '<url de la PR, ou du commit sans PR>',
+update tickets set status = 'review', link = '<url de la PR, ou du commit sans PR>',
+  position = (select coalesce(min(position), 0) - 1 from tickets where status = 'review')
+where id = <id>;
+
+update tickets set status = 'done', link = coalesce(link, '<url de la PR, ou du commit sans PR>'),
   position = (select coalesce(min(position), 0) - 1 from tickets where status = 'done')
 where id = <id>;
 ```

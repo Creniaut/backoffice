@@ -422,3 +422,18 @@ it("Ctrl+Entrée sends the comment", async () => {
   );
   await vi.waitFor(() => expect(addComment).toHaveBeenCalledWith(3, "Ok"));
 });
+
+it("« Colonne » offers « Bloqué » and « À valider »", async () => {
+  renderAt("/todo?ticket=3");
+  const drawer = await screen.findByRole("dialog");
+  await userEvent.click(within(drawer).getByRole("radio", { name: "Bloqué" }));
+  await vi.waitFor(() =>
+    expect(updateTicket).toHaveBeenCalledWith(
+      3,
+      expect.objectContaining({ status: "blocked" }),
+    ),
+  );
+  expect(
+    within(drawer).getByRole("radio", { name: "À valider" }),
+  ).toBeInTheDocument();
+});

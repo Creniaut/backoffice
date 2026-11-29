@@ -27,6 +27,8 @@ import {
 } from "@dnd-kit/sortable";
 import { useState } from "react";
 import { LuPlus } from "react-icons/lu";
+import { shownColumns } from "./format";
+import { segmentGridStyle } from "./menuStyle";
 import { resolveDrop, resolveSortedDrop } from "./position";
 import { useUpdateTicket } from "./queries";
 import { sortLane, type SortMode } from "./sort";
@@ -199,10 +201,12 @@ function Lane({
 }
 
 function PhoneColumnPicker({
+  columns,
   tickets,
   value,
   onChange,
 }: {
+  columns: typeof COLUMNS;
   tickets: Ticket[];
   value: Status;
   onChange: (status: Status) => void;
@@ -214,6 +218,7 @@ function PhoneColumnPicker({
         w="full"
         minW="0"
         aria-label="Colonne affichée"
+        {...segmentGridStyle}
         value={value}
         onValueChange={({ value: next }) => {
           const column = COLUMNS.find((c) => c.id === next);
@@ -221,7 +226,7 @@ function PhoneColumnPicker({
         }}
       >
         <SegmentGroup.Indicator />
-        {COLUMNS.map((column) => (
+        {columns.map((column) => (
           <SegmentGroup.Item
             key={column.id}
             value={column.id}
@@ -277,12 +282,17 @@ export function BoardColumns({
   };
 
   const active = tickets.find((t) => t.id === activeId);
+  const columns = shownColumns(tickets);
+  const phoneShown = columns.some((c) => c.id === phoneColumn)
+    ? phoneColumn
+    : "doing";
 
   return (
     <Flex direction="column" flex="1" minW="0" minH="0">
       <PhoneColumnPicker
+        columns={columns}
         tickets={tickets}
-        value={phoneColumn}
+        value={phoneShown}
         onChange={setPhoneColumn}
       />
       <DndContext
@@ -297,7 +307,7 @@ export function BoardColumns({
           minH="0"
           templateColumns={{
             base: "minmax(0, 1fr)",
-            md: "repeat(4, minmax(200px, 1fr))",
+            md: `repeat(${columns.length}, minmax(200px, 1fr))`,
           }}
           gap="3"
           px="5"
@@ -305,7 +315,7 @@ export function BoardColumns({
           overflow="auto"
           alignItems="start"
         >
-          {COLUMNS.map((column) => (
+          {columns.map((column) => (
             <Lane
               key={column.id}
               status={column.id}
@@ -316,7 +326,7 @@ export function BoardColumns({
                 column.id === "done" ? "manual" : sortMode,
               )}
               selectedId={selectedId}
-              shownOnPhone={column.id === phoneColumn}
+              shownOnPhone={column.id === phoneShown}
               filtered={filtered}
               onOpen={onOpen}
               onAdd={onAdd}

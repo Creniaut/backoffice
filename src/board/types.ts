@@ -1,9 +1,15 @@
-export type Status = "idea" | "todo" | "doing" | "done";
+export type Status = "idea" | "todo" | "doing" | "blocked" | "review" | "done";
 
-export const COLUMNS: ReadonlyArray<{ id: Status; label: string }> = [
+export const COLUMNS: ReadonlyArray<{
+  id: Status;
+  label: string;
+  hiddenWhenEmpty?: boolean;
+}> = [
   { id: "idea", label: "Idées" },
   { id: "todo", label: "À faire" },
   { id: "doing", label: "En cours" },
+  { id: "blocked", label: "Bloqué", hiddenWhenEmpty: true },
+  { id: "review", label: "À valider" },
   { id: "done", label: "Fait" },
 ];
 

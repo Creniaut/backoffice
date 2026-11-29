@@ -19,6 +19,7 @@ import { LuExternalLink, LuX } from "react-icons/lu";
 import { DescriptionText } from "./DescriptionText";
 import { hasFiles, isTextField } from "./dom";
 import { linkLabel, toggleCheckbox } from "./format";
+import { segmentGridStyle } from "./menuStyle";
 import { LevelPicker } from "./LevelPicker";
 import { MemberAvatar } from "./MemberAvatar";
 import { topPosition } from "./position";
@@ -81,6 +82,7 @@ function StatusPicker({
       w="full"
       minW="0"
       aria-label="Colonne"
+      {...segmentGridStyle}
       value={value}
       onValueChange={({ value: next }) => {
         const column = COLUMNS.find((c) => c.id === next);
