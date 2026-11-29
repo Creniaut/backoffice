@@ -68,6 +68,7 @@ Le tableau est le premier module d'un **petit back-office global à l'organisati
 - **Suppression** d'un ticket par un membre, avec confirmation.
 - **Images** : ajout par collage (Ctrl+V) dans le volet, glisser-déposer d'un fichier sur le volet, ou bouton « Ajouter une image ». PNG, JPEG, WebP, GIF, 5 Mo max chacune. Vignettes dans le volet, agrandissement au clic, suppression possible.
 - **Commentaires** : section du volet sous les images, du plus ancien au plus récent, liens cliquables, compteur sur la carte. Ajout par « Commenter » ou Ctrl+Entrée. Pas de modification : son auteur peut le supprimer, personne d'autre. L'auteur est posé par la base (`current_actor()`), vérifié par la policy : un membre ne peut pas signer au nom d'un autre ; un commentaire par le connecteur est signé `claude`.
+- **Type** : Fonctionnalité, Amélioration, Bug, Technique. Obligatoire à la création (formulaire et trigger `tickets_require_type`), sauf dans le projet « Retours utilisateurs » : un retour utilisateur est un projet, pas un type. Les tickets créés avant restent sans type tant qu'on ne les classe pas. Étiquette à côté du projet sur la carte, choix dans le détail, filtre « Type ». Un changement de type ou de projet est journalisé « Modifié ».
 
 ### Technique
 
@@ -92,7 +93,7 @@ Le tableau est le premier module d'un **petit back-office global à l'organisati
 |---|---|
 | `members` | `email` (clé), `name`, `initials` |
 | `projects` | `slug` (clé, ex. `notia`), `name`, `color` |
-| `tickets` | `id`, `project_slug` → projects, `title`, `description`, `status` (`idea`, `todo`, `doing`, `done`), `assignee_email` → members (nullable), `link` (nullable), `position` (ordre dans la colonne), `created_at`, `updated_at` |
+| `tickets` | `id`, `project_slug` → projects, `title`, `description`, `type` (`feature`, `improvement`, `bug`, `tech`, nullable), `status` (`idea`, `todo`, `doing`, `blocked`, `review`, `done`), `assignee_email` → members (nullable), `link` (nullable), `position` (ordre dans la colonne), `created_at`, `updated_at` |
 | `ticket_events` | `id`, `ticket_id` → tickets (cascade), `actor` (e-mail d'un membre ou `claude`), `kind` (`created`, `moved`, `assigned`, `edited`), `detail`, `at` |
 | `ticket_images` | `id`, `ticket_id` → tickets (cascade), `path` (objet Storage), `created_at`, `created_by` |
 | `ticket_comments` | `id`, `ticket_id` → tickets (cascade), `author` (e-mail d'un membre ou `claude`, par défaut `current_actor()`), `body` (1 à 10 000 caractères), `created_at` |

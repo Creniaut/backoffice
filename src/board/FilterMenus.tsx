@@ -6,11 +6,18 @@ import {
   type BoardFilters,
   type DifficultyChoice,
   type PriorityChoice,
+  type TypeChoice,
 } from "./filters";
 import { menuContentStyle, menuItemStyle, menuTriggerStyle } from "./menuStyle";
 import { MemberAvatar } from "./MemberAvatar";
-import { DifficultyTag, PriorityTag } from "./TicketCard";
-import { DIFFICULTIES, PRIORITIES, type Member, type Ticket } from "./types";
+import { DifficultyTag, PriorityTag, TypeTag } from "./TicketCard";
+import {
+  DIFFICULTIES,
+  PRIORITIES,
+  TYPES,
+  type Member,
+  type Ticket,
+} from "./types";
 
 interface LevelOption<T extends string> {
   id: T;
@@ -164,6 +171,18 @@ export function FilterMenus({
       count: tickets.filter((t) => t.assigneeEmail === null).length,
     },
   ];
+  const typeOptions: LevelOption<TypeChoice>[] = [
+    ...TYPES.map((t) => ({
+      id: t.id,
+      label: <TypeTag type={t.id} />,
+      count: tickets.filter((ticket) => ticket.type === t.id).length,
+    })),
+    {
+      id: NONE,
+      label: "Sans type",
+      count: tickets.filter((t) => t.type === null).length,
+    },
+  ];
   const priorityOptions: LevelOption<PriorityChoice>[] = [
     ...PRIORITIES.map((p) => ({
       id: p.id,
@@ -191,6 +210,12 @@ export function FilterMenus({
 
   return (
     <>
+      <LevelMenu
+        label="Type"
+        options={typeOptions}
+        checked={filters.types}
+        onChange={(types) => onChange({ ...filters, types })}
+      />
       <LevelMenu
         label="Priorité"
         options={priorityOptions}

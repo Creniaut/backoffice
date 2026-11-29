@@ -104,3 +104,8 @@ it("hides the comment count without comments", () => {
   renderCard(makeTicket(91, "notia", "todo", 0, "Muet"));
   expect(screen.queryByLabelText(/commentaire/)).not.toBeInTheDocument();
 });
+
+it("shows the ticket type next to the project", () => {
+  renderCard(makeTicket(92, "notia", "todo", 0, "Plantage", { type: "bug" }));
+  expect(screen.getByLabelText("Type : Bug")).toBeInTheDocument();
+});

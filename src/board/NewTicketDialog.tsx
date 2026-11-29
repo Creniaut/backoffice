@@ -15,11 +15,14 @@ import { useCreateTicket } from "./queries";
 import {
   COLUMNS,
   DIFFICULTIES,
+  FEEDBACK_PROJECT,
   PRIORITIES,
+  TYPES,
   type Board,
   type Difficulty,
   type Priority,
   type Status,
+  type TicketType,
 } from "./types";
 
 const Label = chakra("label", {
@@ -63,8 +66,11 @@ export function NewTicketDialog({
   const [assignee, setAssignee] = useState("");
   const [description, setDescription] = useState("");
   const [priority, setPriority] = useState<Priority | "">("");
+  const [type, setType] = useState<TicketType | "">("");
+  const typeRequired = project !== FEEDBACK_PROJECT;
   const [difficulty, setDifficulty] = useState<Difficulty | "">("");
-  const ready = title.trim() !== "" && project !== "";
+  const ready =
+    title.trim() !== "" && project !== "" && (type !== "" || !typeRequired);
 
   const submit = () => {
     if (!ready) return;
@@ -78,6 +84,7 @@ export function NewTicketDialog({
         position: topPosition(board.tickets, status),
         priority: priority || null,
         difficulty: difficulty || null,
+        type: type || null,
       },
       { onSuccess: (ticket) => onCreated(ticket.id) },
     );
@@ -124,6 +131,27 @@ export function NewTicketDialog({
                         {activeProjects(board.projects).map((p) => (
                           <option key={p.slug} value={p.slug}>
                             {p.name}
+                          </option>
+                        ))}
+                      </NativeSelect.Field>
+                      <NativeSelect.Indicator />
+                    </NativeSelect.Root>
+                  </Field>
+                  <Field id="new-ticket-type" label="Type">
+                    <NativeSelect.Root>
+                      <NativeSelect.Field
+                        id="new-ticket-type"
+                        value={type}
+                        onChange={(event) =>
+                          setType(event.target.value as TicketType | "")
+                        }
+                      >
+                        <option value="">
+                          {typeRequired ? "Choisir un type" : "Aucun"}
+                        </option>
+                        {TYPES.map((t) => (
+                          <option key={t.id} value={t.id}>
+                            {t.label}
                           </option>
                         ))}
                       </NativeSelect.Field>

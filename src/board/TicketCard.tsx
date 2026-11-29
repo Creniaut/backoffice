@@ -1,18 +1,30 @@
 import { Box, Flex, Heading, Text } from "@chakra-ui/react";
 import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
-import { LuGauge, LuImage, LuMessageSquare, LuSparkles } from "react-icons/lu";
+import type { IconType } from "react-icons";
+import {
+  LuBug,
+  LuGauge,
+  LuImage,
+  LuMessageSquare,
+  LuSparkles,
+  LuStar,
+  LuTrendingUp,
+  LuWrench,
+} from "react-icons/lu";
 import { cardStyle } from "./cardStyle";
 import { formatRelative, linkLabel } from "./format";
 import { MemberAvatar } from "./MemberAvatar";
 import {
   DIFFICULTIES,
   PRIORITIES,
+  TYPES,
   type Difficulty,
   type Member,
   type Priority,
   type Project,
   type Ticket,
+  type TicketType,
 } from "./types";
 
 const tagStyle = {
@@ -25,6 +37,35 @@ const tagStyle = {
   lineHeight: "1",
   whiteSpace: "nowrap",
 } as const;
+
+const TYPE_ICONS: Record<TicketType, IconType> = {
+  feature: LuStar,
+  improvement: LuTrendingUp,
+  bug: LuBug,
+  tech: LuWrench,
+};
+
+export function TypeTag({ type }: { type: TicketType }) {
+  const label = TYPES.find((t) => t.id === type)?.label ?? "";
+  const Icon = TYPE_ICONS[type];
+  return (
+    <Flex
+      align="center"
+      gap="1"
+      flex="none"
+      fontSize="12px"
+      fontWeight="500"
+      color="app.muted"
+      aria-label={`Type : ${label}`}
+      title={`Type : ${label}`}
+    >
+      <Icon aria-hidden="true" />
+      <Text as="span" aria-hidden="true">
+        {label}
+      </Text>
+    </Flex>
+  );
+}
 
 export function PriorityTag({ priority }: { priority: Priority }) {
   const label = PRIORITIES.find((p) => p.id === priority)?.label ?? "";
@@ -121,7 +162,10 @@ export function CardContent({ ticket, project, assignee }: CardProps) {
   return (
     <>
       <Flex align="center" justify="space-between" gap="2">
-        <ProjectTag project={project} />
+        <Flex align="center" gap="2.5" minW="0">
+          <ProjectTag project={project} />
+          {ticket.type && <TypeTag type={ticket.type} />}
+        </Flex>
         <TicketNumber id={ticket.id} />
       </Flex>
       <Heading

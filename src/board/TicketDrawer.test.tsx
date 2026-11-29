@@ -437,3 +437,13 @@ it("« Colonne » offers « Bloqué » and « À valider »", async () => {
     within(drawer).getByRole("radio", { name: "À valider" }),
   ).toBeInTheDocument();
 });
+
+it("« Type » saves the chosen type", async () => {
+  renderAt("/todo?ticket=3");
+  const drawer = await screen.findByRole("dialog");
+  const group = within(drawer).getByRole("radiogroup", { name: "Type" });
+  await userEvent.click(within(group).getByRole("radio", { name: "Bug" }));
+  await vi.waitFor(() =>
+    expect(updateTicket).toHaveBeenCalledWith(3, { type: "bug" }),
+  );
+});
