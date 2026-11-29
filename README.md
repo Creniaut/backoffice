@@ -82,7 +82,7 @@ Slug de ce projet : `<slug>`. Tableau : https://todo.notias.fr/todo/<slug> (repo
   en liste `- [ ]` (fichiers, réglages, cas à vérifier), cochée `- [x]` au fil du travail.
   Une petite tâche se range de préférence dans le ticket du sujet qu'elle sert.
 - Type, priorité et difficulté à chaque ticket créé, à revoir si le sujet change : `type` (`feature` nouvelle fonctionnalité,
-  `improvement` amélioration de l'existant, `bug`, `tech` technique : refacto, dépendances, CI, doc) est obligatoire à la création,
+  `improvement` amélioration de l'existant, `bug`, `tech` technique : refacto, dépendances, CI, doc, ou un autre type de `ticket_types`) est obligatoire à la création,
   `priority` (`high`, `medium`, `low`) dit l'urgence, `difficulty` (`easy`, `medium`, `hard`) l'effort.
 - Avant de créer un ticket, lire les réglages du projet (`project_settings`, aucune ligne = réglages par défaut) :
   un type pris dans `types` (tous si la clé manque), aucun champ dont `fields.<champ>` vaut `false`, aucun état dont `columns.<état>` vaut `hidden`.
@@ -116,6 +116,10 @@ where project_slug = '<slug>' and (title ilike '%<mot>%' or description ilike '%
 
 -- Réglages du projet (aucune ligne = réglages par défaut)
 select settings from project_settings where project_slug = '<slug>';
+
+-- Listes communes : états (colonnes) et types existants
+select key, label, closed from statuses order by position;
+select key, label from ticket_types order by position;
 
 -- Créer en haut de sa colonne ('idea' ou 'todo', le même aux deux endroits)
 insert into tickets (project_slug, title, description, type, status, priority, difficulty, position)

@@ -2,110 +2,31 @@ import {
   Box,
   Center,
   chakra,
-  Checkbox,
   Flex,
   Heading,
   NativeSelect,
   Spinner,
   Stack,
+  Tabs,
   Text,
 } from "@chakra-ui/react";
-import type { ReactNode } from "react";
-import { LuCheck } from "react-icons/lu";
 import { useSearchParams } from "react-router";
+import { CommonLists } from "./CommonLists";
 import { LevelPicker } from "./LevelPicker";
+import { Block, Toggle } from "./SettingsBlocks";
 import { activeProjects } from "./projects";
-import { useBoard, useSaveProjectSettings } from "./queries";
+import { useBoard, useLists, useSaveProjectSettings } from "./queries";
 import {
   CARD_FIELDS,
   CARD_NEEDS,
   settingsFor,
   TICKET_FIELDS,
   VISIBILITIES,
+  usesType,
+  visibilityOf,
   type ProjectSettings,
 } from "./settings";
-import { COLUMNS, FEEDBACK_PROJECT, TYPES } from "./types";
-
-function Block({
-  title,
-  hint,
-  children,
-}: {
-  title: string;
-  hint?: string;
-  children: ReactNode;
-}) {
-  return (
-    <Box
-      as="section"
-      aria-label={title}
-      bg="app.card"
-      borderWidth="1px"
-      borderColor="app.line"
-      borderRadius="12px"
-      p="4"
-    >
-      <Heading as="h2" fontSize="15px" fontWeight="600">
-        {title}
-      </Heading>
-      {hint && (
-        <Text color="app.muted" fontSize="13px" mt="0.5">
-          {hint}
-        </Text>
-      )}
-      <Box mt="3">{children}</Box>
-    </Box>
-  );
-}
-
-function Toggle({
-  label,
-  checked,
-  disabled = false,
-  onChange,
-}: {
-  label: ReactNode;
-  checked: boolean;
-  disabled?: boolean;
-  onChange: (checked: boolean) => void;
-}) {
-  return (
-    <Checkbox.Root
-      checked={checked}
-      disabled={disabled}
-      onCheckedChange={({ checked: next }) => onChange(next === true)}
-      gap="2.5"
-      cursor={disabled ? "not-allowed" : "pointer"}
-      opacity={disabled ? 0.5 : 1}
-    >
-      <Checkbox.HiddenInput />
-      <Checkbox.Control
-        w="16px"
-        h="16px"
-        flex="none"
-        display="grid"
-        placeItems="center"
-        borderRadius="4px"
-        borderWidth="1.5px"
-        borderColor="app.line"
-        bg="app.card"
-        color="app.card"
-        fontSize="11px"
-        _checked={{ bg: "app.accent", borderColor: "app.accent" }}
-        _focusVisible={{
-          outline: "2px solid",
-          outlineColor: "app.accent",
-          outlineOffset: "2px",
-        }}
-      >
-        <Checkbox.Indicator>
-          <LuCheck strokeWidth="3" />
-        </Checkbox.Indicator>
-      </Checkbox.Control>
-      <Checkbox.Label fontWeight="400">{label}</Checkbox.Label>
-    </Checkbox.Root>
-  );
-}
+import { FEEDBACK_PROJECT } from "./types";
 
 function ProjectSettingsForm({
   slug,
@@ -115,8 +36,10 @@ function ProjectSettingsForm({
   settings: ProjectSettings;
 }) {
   const save = useSaveProjectSettings();
+  const lists = useLists();
   const change = (next: ProjectSettings) =>
     save.mutate({ slug, settings: next });
+  const usedTypes = lists.types.filter((t) => usesType(settings, t.id));
   const feedback = slug === FEEDBACK_PROJECT;
 
   return (
@@ -126,7 +49,7 @@ function ProjectSettingsForm({
         hint="« Si non vide » : la colonne n'apparaît que si elle contient un ticket affiché."
       >
         <Stack gap="2.5">
-          {COLUMNS.map((column) => (
+          {lists.columns.map((column) => (
             <Flex
               key={column.id}
               align={{ base: "stretch", sm: "center" }}
@@ -140,7 +63,7 @@ function ProjectSettingsForm({
                   h="8px"
                   borderRadius="full"
                   flex="none"
-                  bg={`status.${column.id}`}
+                  style={{ background: column.color }}
                 />
                 <Text fontWeight="500">{column.label}</Text>
               </Flex>
@@ -148,7 +71,7 @@ function ProjectSettingsForm({
                 <LevelPicker
                   label={`Affichage de ${column.label}`}
                   options={VISIBILITIES}
-                  value={settings.columns[column.id]}
+                  value={visibilityOf(settings, column.id)}
                   onChange={(visibility) =>
                     change({
                       ...settings,
@@ -200,25 +123,27 @@ function ProjectSettingsForm({
         hint="Les types proposés dans ce projet. Il en faut au moins un."
       >
         <Stack gap="2">
-          {TYPES.map((type) => {
-            const checked = settings.types.includes(type.id);
+          {lists.types.map((type) => {
+            const checked = usesType(settings, type.id);
             return (
               <Toggle
                 key={type.id}
                 label={type.label}
                 checked={checked}
                 disabled={
-                  !settings.fields.type ||
-                  (checked && settings.types.length === 1)
+                  !settings.fields.type || (checked && usedTypes.length === 1)
                 }
-                onChange={(on) =>
+                onChange={(on) => {
+                  const types = lists.types
+                    .map((t) => t.id)
+                    .filter((id) =>
+                      id === type.id ? on : usesType(settings, id),
+                    );
                   change({
                     ...settings,
-                    types: TYPES.map((t) => t.id).filter((id) =>
-                      id === type.id ? on : settings.types.includes(id),
-                    ),
-                  })
-                }
+                    types: types.length === lists.types.length ? null : types,
+                  });
+                }}
               />
             );
           })}
@@ -274,6 +199,7 @@ export function SettingsPage() {
   const slug = projects.some((p) => p.slug === asked)
     ? asked
     : (projects[0]?.slug ?? null);
+  const tab = searchParams.get("onglet") === "listes" ? "listes" : "projets";
 
   return (
     <Box flex="1" overflowY="auto" px="5" py="5">
@@ -282,10 +208,29 @@ export function SettingsPage() {
           Paramètres
         </Heading>
         <Text color="app.muted" mt="-2">
-          Réglages de chaque projet, partagés par tous les membres. Chaque
-          changement s'enregistre tout de suite.
+          Réglages partagés par tous les membres. Chaque changement s'enregistre
+          tout de suite.
         </Text>
-        {slug === null ? (
+        <Tabs.Root
+          value={tab}
+          onValueChange={({ value }) =>
+            setSearchParams(value === "listes" ? { onglet: "listes" } : {})
+          }
+          variant="plain"
+        >
+          <Tabs.List bg="app.lane" borderRadius="10px" p="1" w="fit-content">
+            <Tabs.Trigger value="projets" px="3" borderRadius="8px">
+              Projets
+            </Tabs.Trigger>
+            <Tabs.Trigger value="listes" px="3" borderRadius="8px">
+              Listes communes
+            </Tabs.Trigger>
+            <Tabs.Indicator bg="app.card" borderRadius="8px" />
+          </Tabs.List>
+        </Tabs.Root>
+        {tab === "listes" ? (
+          <CommonLists />
+        ) : slug === null ? (
           <Text color="app.muted">Aucun projet actif.</Text>
         ) : (
           <>

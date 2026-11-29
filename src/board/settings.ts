@@ -1,11 +1,5 @@
-import {
-  COLUMNS,
-  TYPES,
-  type Board,
-  type Status,
-  type Ticket,
-  type TicketType,
-} from "./types";
+import type { Column, TypeDef } from "./lists";
+import type { Board, Status, Ticket, TicketType } from "./types";
 
 export type ColumnVisibility = "always" | "nonEmpty" | "hidden";
 export type TicketField =
@@ -23,7 +17,7 @@ export interface ProjectSettings {
   columns: Record<Status, ColumnVisibility>;
   fields: Record<TicketField, boolean>;
   typeRequired: boolean;
-  types: TicketType[];
+  types: TicketType[] | null;
   card: Record<CardField, boolean>;
 }
 
@@ -81,7 +75,7 @@ export const DEFAULT_SETTINGS: ProjectSettings = {
     comments: true,
   },
   typeRequired: true,
-  types: TYPES.map((t) => t.id),
+  types: null,
   card: {
     type: true,
     priority: true,
@@ -98,6 +92,9 @@ const RANK: Record<ColumnVisibility, number> = {
   nonEmpty: 1,
   always: 2,
 };
+
+const isVisibility = (value: unknown): value is ColumnVisibility =>
+  VISIBILITIES.some((v) => v.id === value);
 
 function record(value: unknown): Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value)
@@ -120,26 +117,24 @@ function booleans<K extends string>(
 
 export function parseSettings(raw: unknown): ProjectSettings {
   const stored = record(raw);
-  const columns = record(stored.columns);
+  const columns = Object.fromEntries(
+    Object.entries(record(stored.columns)).filter(([, v]) => isVisibility(v)),
+  ) as Record<Status, ColumnVisibility>;
   const types = Array.isArray(stored.types)
-    ? TYPES.map((t) => t.id).filter((id) =>
-        (stored.types as unknown[]).includes(id),
-      )
-    : DEFAULT_SETTINGS.types;
+    ? [
+        ...new Set(
+          stored.types.filter((t): t is string => typeof t === "string"),
+        ),
+      ]
+    : [];
   return {
-    columns: Object.fromEntries(
-      COLUMNS.map(({ id }) => {
-        const value = columns[id];
-        const known = VISIBILITIES.some((v) => v.id === value);
-        return [id, known ? value : DEFAULT_SETTINGS.columns[id]];
-      }),
-    ) as Record<Status, ColumnVisibility>,
+    columns: { ...DEFAULT_SETTINGS.columns, ...columns },
     fields: booleans(stored.fields, DEFAULT_SETTINGS.fields),
     typeRequired:
       typeof stored.typeRequired === "boolean"
         ? stored.typeRequired
         : DEFAULT_SETTINGS.typeRequired,
-    types: types.length > 0 ? types : DEFAULT_SETTINGS.types,
+    types: types.length > 0 ? types : null,
     card: booleans(stored.card, DEFAULT_SETTINGS.card),
   };
 }
@@ -151,21 +146,29 @@ export function settingsFor(
   return (slug && board.settings?.[slug]) || DEFAULT_SETTINGS;
 }
 
+export function visibilityOf(
+  settings: ProjectSettings,
+  status: Status,
+): ColumnVisibility {
+  return settings.columns[status] ?? "always";
+}
+
 export function columnVisibility(
   list: ProjectSettings[],
   status: Status,
 ): ColumnVisibility {
   const all = list.length > 0 ? list : [DEFAULT_SETTINGS];
   return all
-    .map((s) => s.columns[status])
+    .map((s) => visibilityOf(s, status))
     .reduce((best, v) => (RANK[v] > RANK[best] ? v : best), "hidden");
 }
 
 export function visibleColumns(
+  columns: Column[],
   list: ProjectSettings[],
   tickets: Ticket[],
-): typeof COLUMNS {
-  return COLUMNS.filter(({ id }) => {
+): Column[] {
+  return columns.filter(({ id }) => {
     const visibility = columnVisibility(list, id);
     return (
       visibility === "always" ||
@@ -175,21 +178,25 @@ export function visibleColumns(
 }
 
 export function statusChoices(
+  columns: Column[],
   settings: ProjectSettings,
   current?: Status,
-): typeof COLUMNS {
-  return COLUMNS.filter(
-    ({ id }) => settings.columns[id] !== "hidden" || id === current,
+): Column[] {
+  return columns.filter(
+    ({ id }) => visibilityOf(settings, id) !== "hidden" || id === current,
   );
 }
 
+export function usesType(settings: ProjectSettings, type: TicketType): boolean {
+  return settings.types === null || settings.types.includes(type);
+}
+
 export function typeChoices(
+  types: TypeDef[],
   settings: ProjectSettings,
   current?: TicketType | null,
-): typeof TYPES {
-  return TYPES.filter(
-    ({ id }) => settings.types.includes(id) || id === current,
-  );
+): TypeDef[] {
+  return types.filter(({ id }) => usesType(settings, id) || id === current);
 }
 
 export function fieldOn(list: ProjectSettings[], field: TicketField): boolean {

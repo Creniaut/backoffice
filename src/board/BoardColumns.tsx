@@ -30,11 +30,12 @@ import { LuPlus } from "react-icons/lu";
 import { settingsFor, visibleColumns, type ProjectSettings } from "./settings";
 import { segmentGridStyle } from "./menuStyle";
 import { resolveDrop, resolveSortedDrop } from "./position";
-import { useUpdateTicket } from "./queries";
 import { sortLane, type SortMode } from "./sort";
 import { cardStyle } from "./cardStyle";
 import { CardContent, TicketCard } from "./TicketCard";
-import { COLUMNS, type Board, type Status, type Ticket } from "./types";
+import { closedStatuses, type Column } from "./lists";
+import { useLists, useUpdateTicket } from "./queries";
+import type { Board, Status, Ticket } from "./types";
 
 const DONE_VISIBLE = 5;
 
@@ -60,6 +61,8 @@ function olderLabel(hidden: number) {
 function Lane({
   status,
   label,
+  color,
+  closed,
   board,
   tickets,
   selectedId,
@@ -70,6 +73,8 @@ function Lane({
 }: {
   status: Status;
   label: string;
+  color: string;
+  closed: boolean;
   board: Board;
   tickets: Ticket[];
   selectedId: number | null;
@@ -83,7 +88,7 @@ function Lane({
     data: { status },
   });
   const [showOlder, setShowOlder] = useState(false);
-  const collapsible = status === "done" && tickets.length > DONE_VISIBLE;
+  const collapsible = closed && tickets.length > DONE_VISIBLE;
   const shown =
     collapsible && !showOlder ? tickets.slice(0, DONE_VISIBLE) : tickets;
 
@@ -110,7 +115,7 @@ function Lane({
           h="8px"
           borderRadius="full"
           flex="none"
-          bg={`status.${status}`}
+          style={{ background: color }}
         />
         <Heading as="h2" fontSize="14px" fontWeight="600">
           {label}
@@ -208,7 +213,7 @@ function PhoneColumnPicker({
   value,
   onChange,
 }: {
-  columns: typeof COLUMNS;
+  columns: Column[];
   tickets: Ticket[];
   value: Status;
   onChange: (status: Status) => void;
@@ -223,7 +228,7 @@ function PhoneColumnPicker({
         {...segmentGridStyle}
         value={value}
         onValueChange={({ value: next }) => {
-          const column = COLUMNS.find((c) => c.id === next);
+          const column = columns.find((c) => c.id === next);
           if (column) onChange(column.id);
         }}
       >
@@ -279,16 +284,21 @@ export function BoardColumns({
     const overTicketId = typeof over.id === "number" ? over.id : null;
     const drop =
       sortMode === "manual"
-        ? resolveDrop(tickets, Number(active.id), { status, overTicketId })
+        ? resolveDrop(tickets, Number(active.id), {
+            status,
+            overTicketId,
+            top: closed.has(status),
+          })
         : resolveSortedDrop(board.tickets, Number(active.id), status);
     if (drop) updateTicket.mutate({ id: Number(active.id), patch: drop });
   };
 
   const active = tickets.find((t) => t.id === activeId);
-  const columns = visibleColumns(settingsList, tickets);
+  const columns = visibleColumns(useLists().columns, settingsList, tickets);
+  const closed = closedStatuses(columns);
   const phoneShown = columns.some((c) => c.id === phoneColumn)
     ? phoneColumn
-    : "doing";
+    : (columns.find((c) => c.id === "doing") ?? columns[0])?.id;
 
   return (
     <Flex direction="column" flex="1" minW="0" minH="0">
@@ -323,10 +333,12 @@ export function BoardColumns({
               key={column.id}
               status={column.id}
               label={column.label}
+              color={column.color}
+              closed={column.closed}
               board={board}
               tickets={sortLane(
                 tickets.filter((t) => t.status === column.id),
-                column.id === "done" ? "manual" : sortMode,
+                column.closed ? "manual" : sortMode,
               )}
               selectedId={selectedId}
               shownOnPhone={column.id === phoneShown}

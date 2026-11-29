@@ -7,7 +7,7 @@ Lire aussi `README.md` et la conception `docs/superpowers/specs/2026-11-13-table
 - Réponses en français ; code et identifiants en anglais ; **pas de commentaires dans le code** ; textes de l'interface en français.
 - TypeScript strict, pas de `any`. `npm run lint`, `npm run check-types` et `npm test` doivent passer (CI).
 - Toute requête Supabase passe par `src/board/api.ts` ; les composants n'importent pas le client Supabase (sauf `src/auth/`).
-- Couleurs et polices : tokens du thème (`app.*`, `status.*`) dans `src/theme.ts`, tirés des maquettes `docs/maquette-tableau.html` et `docs/maquette-filtres.html`.
+- Couleurs et polices : tokens du thème (`app.*`, `priority.*`) dans `src/theme.ts` ; couleurs des états en base (`statuses.color`, palette des projets), tirés des maquettes `docs/maquette-tableau.html` et `docs/maquette-filtres.html`.
 - Évolution de la base : nouvelle migration dans `supabase/migrations/`, relue, puis `npx supabase db push --db-url "$DATABASE_URL"` et `npm run check:db`.
 - Un plan d'implémentation (`docs/superpowers/plans/`) se supprime dans la PR qui le termine ; la spec reste comme référence.
 
@@ -35,7 +35,7 @@ Ce repo fait évoluer le code et le schéma du tableau ; les autres projets y li
   en liste `- [ ]` (fichiers, réglages, cas à vérifier), cochée `- [x]` au fil du travail.
   Une petite tâche se range de préférence dans le ticket du sujet qu'elle sert.
 - Type, priorité et difficulté à chaque ticket créé, à revoir si le sujet change : `type` (`feature` nouvelle fonctionnalité,
-  `improvement` amélioration de l'existant, `bug`, `tech` technique : refacto, dépendances, CI, doc) est obligatoire à la création,
+  `improvement` amélioration de l'existant, `bug`, `tech` technique : refacto, dépendances, CI, doc, ou un autre type de `ticket_types`) est obligatoire à la création,
   `priority` (`high`, `medium`, `low`) dit l'urgence, `difficulty` (`easy`, `medium`, `hard`) l'effort.
 - Avant de créer un ticket, lire les réglages du projet (`project_settings`, aucune ligne = réglages par défaut) :
   un type pris dans `types` (tous si la clé manque), aucun champ dont `fields.<champ>` vaut `false`, aucun état dont `columns.<état>` vaut `hidden`.
@@ -55,6 +55,10 @@ where project_slug = 'back-office' and (title ilike '%<mot>%' or description ili
 
 -- Réglages du projet (aucune ligne = réglages par défaut)
 select settings from project_settings where project_slug = 'back-office';
+
+-- Listes communes : états (colonnes) et types existants
+select key, label, closed from statuses order by position;
+select key, label from ticket_types order by position;
 
 -- Créer en haut de sa colonne ('idea' ou 'todo', le même aux deux endroits)
 insert into tickets (project_slug, title, description, type, status, priority, difficulty, position)

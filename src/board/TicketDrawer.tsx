@@ -30,10 +30,8 @@ import { TicketHistory } from "./TicketHistory";
 import { ProjectTag, TicketNumber } from "./TicketCard";
 import { TicketComments } from "./TicketComments";
 import { TicketImages } from "./TicketImages";
+import { listsOf, type Column } from "./lists";
 import {
-  COLUMNS,
-  DIFFICULTIES,
-  PRIORITIES,
   type Board,
   type Member,
   type Status,
@@ -75,7 +73,7 @@ function StatusPicker({
   value,
   onChange,
 }: {
-  options: typeof COLUMNS;
+  options: Column[];
   value: Status;
   onChange: (status: Status) => void;
 }) {
@@ -106,7 +104,7 @@ function StatusPicker({
               h="7px"
               borderRadius="full"
               flex="none"
-              bg={`status.${column.id}`}
+              style={{ background: column.color }}
             />
             {column.label}
           </SegmentGroup.ItemText>
@@ -330,6 +328,7 @@ function OpenTicketDrawer({
     projectChoices.push(project);
   const save = (patch: TicketPatch) => update.mutate({ id: ticket.id, patch });
   const settings = settingsFor(board, ticket.projectSlug);
+  const lists = listsOf(board);
   const { fields } = settings;
 
   useEffect(() => {
@@ -457,7 +456,7 @@ function OpenTicketDrawer({
 
         <Section title="Colonne">
           <StatusPicker
-            options={statusChoices(settings, ticket.status)}
+            options={statusChoices(lists.columns, settings, ticket.status)}
             value={ticket.status}
             onChange={(status) =>
               save({ status, position: topPosition(board.tickets, status) })
@@ -469,7 +468,7 @@ function OpenTicketDrawer({
           <Section title="Type">
             <LevelPicker
               label="Type"
-              options={typeChoices(settings, ticket.type)}
+              options={typeChoices(lists.types, settings, ticket.type)}
               value={ticket.type}
               onChange={(type) => save({ type })}
             />
@@ -480,7 +479,7 @@ function OpenTicketDrawer({
           <Section title="Priorité">
             <LevelPicker
               label="Priorité"
-              options={PRIORITIES}
+              options={lists.priorities}
               value={ticket.priority}
               onChange={(priority) => save({ priority })}
             />
@@ -491,7 +490,7 @@ function OpenTicketDrawer({
           <Section title="Difficulté">
             <LevelPicker
               label="Difficulté"
-              options={DIFFICULTIES}
+              options={lists.difficulties}
               value={ticket.difficulty}
               onChange={(difficulty) => save({ difficulty })}
             />

@@ -44,14 +44,6 @@ const config = defineConfig({
           accentFg: tone("oklch(0.975 0.004 250)", "oklch(0.2 0.012 255)"),
           claude: tone("oklch(0.6 0.13 45)", "oklch(0.72 0.12 45)"),
         },
-        status: {
-          idea: { value: "oklch(0.7 0.01 255)" },
-          todo: { value: "oklch(0.6 0.12 252)" },
-          doing: { value: "oklch(0.72 0.14 75)" },
-          blocked: { value: "oklch(0.6 0.18 25)" },
-          review: { value: "oklch(0.6 0.14 300)" },
-          done: { value: "oklch(0.62 0.12 150)" },
-        },
         priority: {
           high: tone("oklch(0.55 0.19 25)", "oklch(0.78 0.13 25)"),
           highSoft: tone("oklch(0.95 0.03 25)", "oklch(0.33 0.06 25)"),

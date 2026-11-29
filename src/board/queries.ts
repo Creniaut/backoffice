@@ -7,6 +7,13 @@ import {
 import { toaster } from "../components/toaster";
 import {
   addComment,
+  createListItem,
+  deleteListItem,
+  saveLevelLabel,
+  updateListItem,
+  type ListTable,
+  type StatusInput,
+  type TypeInput,
   createProject,
   createTicket,
   deleteComment,
@@ -23,6 +30,7 @@ import {
   uploadImage,
   type ProjectPatch,
 } from "./api";
+import { listsOf, type Lists } from "./lists";
 import type { ProjectSettings } from "./settings";
 import type { Board, TicketImage, TicketPatch } from "./types";
 
@@ -43,6 +51,15 @@ function refreshTicket(queryClient: QueryClient, id: number) {
 
 export function useBoard() {
   return useQuery({ queryKey: boardKey, queryFn: fetchBoard });
+}
+
+export function useLists(): Lists {
+  const board = useQuery({
+    queryKey: boardKey,
+    queryFn: fetchBoard,
+    enabled: false,
+  });
+  return listsOf(board.data);
 }
 
 export function useUpdateTicket() {
@@ -240,4 +257,57 @@ export function useSaveProjectSettings() {
     },
     onSettled: () => void queryClient.invalidateQueries({ queryKey: boardKey }),
   });
+}
+
+function useBoardWrite<T>(run: (input: T) => Promise<void>, failure: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: run,
+    onError: (error) =>
+      toaster.create({
+        type: "error",
+        title: failure,
+        description: error instanceof Error ? error.message : undefined,
+      }),
+    onSettled: () => void queryClient.invalidateQueries({ queryKey: boardKey }),
+  });
+}
+
+export function useListWrites() {
+  return {
+    create: useBoardWrite(
+      ({ table, item }: { table: ListTable; item: StatusInput | TypeInput }) =>
+        createListItem(table, item),
+      "Ajout non enregistré",
+    ),
+    update: useBoardWrite(
+      ({
+        table,
+        id,
+        patch,
+      }: {
+        table: ListTable;
+        id: string;
+        patch: Parameters<typeof updateListItem>[2];
+      }) => updateListItem(table, id, patch),
+      "Modification non enregistrée",
+    ),
+    remove: useBoardWrite(
+      ({ table, id }: { table: ListTable; id: string }) =>
+        deleteListItem(table, id),
+      "Suppression impossible",
+    ),
+    relabel: useBoardWrite(
+      ({
+        kind,
+        key,
+        label,
+      }: {
+        kind: "priority" | "difficulty";
+        key: string;
+        label: string;
+      }) => saveLevelLabel(kind, key, label),
+      "Libellé non enregistré",
+    ),
+  };
 }

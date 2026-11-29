@@ -1,6 +1,13 @@
 import { supabase } from "../lib/supabase";
 import { imageExtension, validateImage } from "./images";
 import { PROJECT_EXISTS } from "./projects";
+import {
+  DEFAULT_LISTS,
+  type Column,
+  type Level,
+  type Lists,
+  type TypeDef,
+} from "./lists";
 import { parseSettings, type ProjectSettings } from "./settings";
 import type {
   Board,
@@ -130,15 +137,25 @@ function toRow(patch: TicketPatch): Record<string, unknown> {
 }
 
 export async function fetchBoard(): Promise<Board> {
-  const [projects, members, tickets, settings] = await Promise.all([
-    supabase
-      .from("projects")
-      .select("slug, name, color, archived_at")
-      .order("name"),
-    supabase.from("members").select("email, name, initials").order("name"),
-    supabase.from("tickets").select(TICKET_COLUMNS).order("position"),
-    supabase.from("project_settings").select("project_slug, settings"),
-  ]);
+  const [projects, members, tickets, settings, statuses, types, levels] =
+    await Promise.all([
+      supabase
+        .from("projects")
+        .select("slug, name, color, archived_at")
+        .order("name"),
+      supabase.from("members").select("email, name, initials").order("name"),
+      supabase.from("tickets").select(TICKET_COLUMNS).order("position"),
+      supabase.from("project_settings").select("project_slug, settings"),
+      supabase
+        .from("statuses")
+        .select("key, label, color, position, closed, builtin")
+        .order("position"),
+      supabase
+        .from("ticket_types")
+        .select("key, label, icon, position")
+        .order("position"),
+      supabase.from("level_labels").select("kind, key, label"),
+    ]);
   return {
     projects: (unwrap<ProjectRow[]>(projects) ?? []).map(toProject),
     members: unwrap<Member[]>(members) ?? [],
@@ -149,7 +166,127 @@ export async function fetchBoard(): Promise<Board> {
         parseSettings(row.settings),
       ]),
     ),
+    lists: toLists(
+      unwrap<StatusRow[]>(statuses) ?? [],
+      unwrap<TypeRow[]>(types) ?? [],
+      unwrap<LevelRow[]>(levels) ?? [],
+    ),
   };
+}
+
+interface StatusRow {
+  key: string;
+  label: string;
+  color: string;
+  position: number;
+  closed: boolean;
+  builtin: boolean;
+}
+
+interface TypeRow {
+  key: string;
+  label: string;
+  icon: string;
+  position: number;
+}
+
+interface LevelRow {
+  kind: "priority" | "difficulty";
+  key: string;
+  label: string;
+}
+
+function relabel<T extends string>(
+  defaults: Level<T>[],
+  rows: LevelRow[],
+  kind: LevelRow["kind"],
+): Level<T>[] {
+  return defaults.map((level) => ({
+    ...level,
+    label:
+      rows.find((r) => r.kind === kind && r.key === level.id)?.label ??
+      level.label,
+  }));
+}
+
+function toLists(
+  statuses: StatusRow[],
+  types: TypeRow[],
+  levels: LevelRow[],
+): Lists {
+  return {
+    columns:
+      statuses.length > 0
+        ? statuses.map(({ key, ...rest }) => ({ id: key, ...rest }))
+        : DEFAULT_LISTS.columns,
+    types:
+      types.length > 0
+        ? types.map(({ key, ...rest }) => ({ id: key, ...rest }))
+        : DEFAULT_LISTS.types,
+    priorities: relabel(DEFAULT_LISTS.priorities, levels, "priority"),
+    difficulties: relabel(DEFAULT_LISTS.difficulties, levels, "difficulty"),
+  };
+}
+
+export type ListTable = "statuses" | "ticket_types";
+export type StatusInput = Omit<Column, "builtin">;
+export type TypeInput = TypeDef;
+
+const IN_USE = "23503";
+export const LIST_ITEM_IN_USE = "Encore utilisé par des tickets";
+
+function itemRow(item: StatusInput | TypeInput): Record<string, unknown> {
+  const { id, ...rest } = item;
+  return { key: id, ...rest };
+}
+
+export async function createListItem(
+  table: ListTable,
+  item: StatusInput | TypeInput,
+): Promise<void> {
+  const { error } = await supabase.from(table).insert(itemRow(item));
+  if (error?.code === UNIQUE_VIOLATION)
+    throw new Error("Cette clé existe déjà");
+  if (error) throw new Error(error.message);
+}
+
+export async function updateListItem(
+  table: ListTable,
+  id: string,
+  patch: Partial<Omit<StatusInput, "id">> | Partial<Omit<TypeInput, "id">>,
+): Promise<void> {
+  ensureRows(
+    unwrap(
+      await supabase.from(table).update(patch).eq("key", id).select("key"),
+    ),
+  );
+}
+
+export async function deleteListItem(
+  table: ListTable,
+  id: string,
+): Promise<void> {
+  const { data, error } = await supabase
+    .from(table)
+    .delete()
+    .eq("key", id)
+    .select("key");
+  if (error?.code === IN_USE) throw new Error(LIST_ITEM_IN_USE);
+  if (error) throw new Error(error.message);
+  ensureRows(data);
+}
+
+export async function saveLevelLabel(
+  kind: LevelRow["kind"],
+  key: string,
+  label: string,
+): Promise<void> {
+  unwrap(
+    await supabase
+      .from("level_labels")
+      .upsert({ kind, key, label })
+      .select("key"),
+  );
 }
 
 interface SettingsRow {

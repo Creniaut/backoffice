@@ -11,6 +11,7 @@ import {
 } from "../test/fixtures";
 import { renderWithProviders } from "../test/render";
 import { fetchBoard } from "./api";
+import { DEFAULT_LISTS } from "./lists";
 import { DEFAULT_SETTINGS } from "./settings";
 
 vi.mock("./api", () => ({
@@ -656,4 +657,29 @@ it("a field turned off removes its filter menu", async () => {
     screen.queryByRole("button", { name: /^Difficulté/ }),
   ).not.toBeInTheDocument();
   expect(screen.getByRole("button", { name: /^Priorité/ })).toBeInTheDocument();
+});
+
+it("a status added to the common lists becomes a column", async () => {
+  vi.mocked(fetchBoard).mockResolvedValue({
+    projects,
+    members,
+    tickets: [makeTicket(90, "notia", "recette", 0, "En recette")],
+    lists: {
+      ...DEFAULT_LISTS,
+      columns: [
+        ...DEFAULT_LISTS.columns,
+        {
+          id: "recette",
+          label: "Recette",
+          color: "oklch(0.5 0.1 200)",
+          closed: false,
+          builtin: false,
+          position: 9,
+        },
+      ],
+    },
+  });
+  renderAt("/todo");
+  await screen.findByRole("region", { name: "Recette" });
+  expect(laneTitles("Recette")).toEqual(["En recette"]);
 });

@@ -1,6 +1,6 @@
 # Tableau paramétrable — conception
 
-Statut : validée le 2026-11-29 ; étape 1 (réglages par projet) faite, étape 2 (listes communes) à faire.
+Statut : validée le 2026-11-29 ; étapes 1 (réglages par projet) et 2 (listes communes) faites.
 
 ## Pourquoi
 
@@ -74,8 +74,12 @@ Chaque réglage s'enregistre au changement, comme le détail d'un ticket.
 ## Base de données
 
 - `statuses` : `key` (clé, ex. `blocked`), `label`, `color`, `position`, `closed` (bool), `builtin` (bool).
-- `ticket_types` : `key`, `label`, `icon`, `position`.
-- `level_labels` : libellés des trois niveaux de priorité et de difficulté.
+  Droits par colonne : un membre ajoute (`key`, `label`, `color`, `position`, `closed`) et modifie `label`, `color`, `position`, `closed` ;
+  la clé et `builtin` ne bougent pas depuis le client. La policy de suppression exclut les états `builtin` (`idea`, `doing`, `done`) ; un état encore utilisé est refusé par la clé étrangère.
+- `ticket_types` : `key`, `label`, `icon` (nom d'une icône de la liste du code, `TYPE_ICONS`), `position`. Mêmes droits par colonne ; suppression refusée tant qu'un ticket l'utilise.
+- `level_labels` : (`kind`, `key`) → `label`, clés limitées aux trois niveaux ; pas de ligne = libellé d'origine.
+- Les couleurs des états vivent en base (`statuses.color`, choisies dans la palette des projets) ; les jetons `status.*` du thème sont retirés.
+- Le front lit les listes avec le tableau (`fetchBoard`) et retombe sur les valeurs d'origine si une table est vide.
 - `project_settings` : une ligne par projet (facultative), colonne `settings` en `jsonb` : `columns` (`always`, `nonEmpty`, `hidden` par état),
   `fields` (booléens `type`, `priority`, `difficulty`, `link`, `images`, `comments`), `typeRequired`, `types` (clés des types utilisés), `card` (booléens par élément de la carte).
   Une clé absente ou mal formée prend la valeur par défaut, qui reproduit le tableau d'avant (« Bloqué » en `nonEmpty`). Pas de ligne = réglages par défaut.

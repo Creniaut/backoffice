@@ -1,42 +1,13 @@
-export type Status = "idea" | "todo" | "doing" | "blocked" | "review" | "done";
-
-export const COLUMNS: ReadonlyArray<{ id: Status; label: string }> = [
-  { id: "idea", label: "Idées" },
-  { id: "todo", label: "À faire" },
-  { id: "doing", label: "En cours" },
-  { id: "blocked", label: "Bloqué" },
-  { id: "review", label: "À valider" },
-  { id: "done", label: "Fait" },
-];
-
+import type { Lists } from "./lists";
 import type { ProjectSettings } from "./settings";
 
-export type TicketType = "feature" | "improvement" | "bug" | "tech";
-
-export const TYPES: ReadonlyArray<{ id: TicketType; label: string }> = [
-  { id: "feature", label: "Fonctionnalité" },
-  { id: "improvement", label: "Amélioration" },
-  { id: "bug", label: "Bug" },
-  { id: "tech", label: "Technique" },
-];
+export type Status = string;
+export type TicketType = string;
 
 export const FEEDBACK_PROJECT = "retours-utilisateurs";
 
 export type Priority = "high" | "medium" | "low";
-
-export const PRIORITIES: ReadonlyArray<{ id: Priority; label: string }> = [
-  { id: "high", label: "Haute" },
-  { id: "medium", label: "Moyenne" },
-  { id: "low", label: "Basse" },
-];
-
 export type Difficulty = "easy" | "medium" | "hard";
-
-export const DIFFICULTIES: ReadonlyArray<{ id: Difficulty; label: string }> = [
-  { id: "easy", label: "Facile" },
-  { id: "medium", label: "Moyenne" },
-  { id: "hard", label: "Difficile" },
-];
 
 export interface Member {
   email: string;
@@ -94,6 +65,7 @@ export interface Board {
   members: Member[];
   tickets: Ticket[];
   settings?: Record<string, ProjectSettings>;
+  lists?: Lists;
 }
 
 export type TicketPatch = Partial<

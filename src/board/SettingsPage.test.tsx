@@ -3,12 +3,23 @@ import userEvent from "@testing-library/user-event";
 import { AppRoutes } from "../AppRoutes";
 import { members, projects, tickets } from "../test/fixtures";
 import { renderWithProviders } from "../test/render";
-import { fetchBoard, saveProjectSettings } from "./api";
+import {
+  createListItem,
+  deleteListItem,
+  fetchBoard,
+  saveLevelLabel,
+  saveProjectSettings,
+  updateListItem,
+} from "./api";
 import { DEFAULT_SETTINGS } from "./settings";
 
 vi.mock("./api", () => ({
   fetchBoard: vi.fn(),
   saveProjectSettings: vi.fn(),
+  createListItem: vi.fn(),
+  updateListItem: vi.fn(),
+  deleteListItem: vi.fn(),
+  saveLevelLabel: vi.fn(),
 }));
 vi.mock("../components/toaster", () => ({ toaster: { create: vi.fn() } }));
 
@@ -19,6 +30,10 @@ beforeEach(() => {
   vi.clearAllMocks();
   vi.mocked(fetchBoard).mockResolvedValue({ projects, members, tickets });
   vi.mocked(saveProjectSettings).mockResolvedValue();
+  vi.mocked(createListItem).mockResolvedValue();
+  vi.mocked(updateListItem).mockResolvedValue();
+  vi.mocked(deleteListItem).mockResolvedValue();
+  vi.mocked(saveLevelLabel).mockResolvedValue();
 });
 
 it("shows the default settings of the first project", async () => {
@@ -103,4 +118,78 @@ it("a ticket field that is off disables its card option", async () => {
   expect(
     within(card).getByRole("checkbox", { name: "Priorité" }),
   ).toBeDisabled();
+});
+
+it("« Listes communes » renames a status on blur", async () => {
+  renderAt("/parametres?onglet=listes");
+  const name = await screen.findByLabelText("Nom de À valider");
+  await userEvent.clear(name);
+  await userEvent.type(name, "Recette{Enter}");
+  await vi.waitFor(() =>
+    expect(updateListItem).toHaveBeenCalledWith("statuses", "review", {
+      label: "Recette",
+    }),
+  );
+});
+
+it("a new status gets a key from its name, after the others", async () => {
+  renderAt("/parametres?onglet=listes");
+  await userEvent.type(await screen.findByLabelText("Nouvel état"), "En revue");
+  const states = screen.getByRole("region", { name: "États" });
+  await userEvent.click(
+    within(states).getByRole("button", { name: "Ajouter" }),
+  );
+  await vi.waitFor(() =>
+    expect(createListItem).toHaveBeenCalledWith(
+      "statuses",
+      expect.objectContaining({
+        id: "en-revue",
+        label: "En revue",
+        closed: false,
+        position: 6,
+      }),
+    ),
+  );
+});
+
+it("base statuses cannot be deleted, the others can", async () => {
+  renderAt("/parametres?onglet=listes");
+  expect(
+    await screen.findByRole("button", { name: "Supprimer Fait" }),
+  ).toBeDisabled();
+  await userEvent.click(
+    screen.getByRole("button", { name: "Supprimer Bloqué" }),
+  );
+  await vi.waitFor(() =>
+    expect(deleteListItem).toHaveBeenCalledWith("statuses", "blocked"),
+  );
+});
+
+it("moving a type down swaps its position with the next one", async () => {
+  renderAt("/parametres?onglet=listes");
+  await userEvent.click(
+    await screen.findByRole("button", { name: "Descendre Bug" }),
+  );
+  await vi.waitFor(() => {
+    expect(updateListItem).toHaveBeenCalledWith("ticket_types", "bug", {
+      position: 3,
+    });
+    expect(updateListItem).toHaveBeenCalledWith("ticket_types", "tech", {
+      position: 2,
+    });
+  });
+});
+
+it("a level label is renamed", async () => {
+  renderAt("/parametres?onglet=listes");
+  const hard = await screen.findByLabelText("Difficulté : Difficile");
+  await userEvent.clear(hard);
+  await userEvent.type(hard, "Costaud{Enter}");
+  await vi.waitFor(() =>
+    expect(saveLevelLabel).toHaveBeenCalledWith(
+      "difficulty",
+      "hard",
+      "Costaud",
+    ),
+  );
 });

@@ -1,25 +1,15 @@
 import { Box, Flex, Heading, Text } from "@chakra-ui/react";
 import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
-import type { IconType } from "react-icons";
-import {
-  LuBug,
-  LuGauge,
-  LuImage,
-  LuMessageSquare,
-  LuSparkles,
-  LuStar,
-  LuTrendingUp,
-  LuWrench,
-} from "react-icons/lu";
+import { LuGauge, LuImage, LuMessageSquare, LuSparkles } from "react-icons/lu";
 import { cardStyle } from "./cardStyle";
 import { formatRelative, linkLabel } from "./format";
+import { createElement } from "react";
+import { TYPE_ICONS } from "./lists";
 import { MemberAvatar } from "./MemberAvatar";
+import { useLists } from "./queries";
 import { cardShows, DEFAULT_SETTINGS, type ProjectSettings } from "./settings";
 import {
-  DIFFICULTIES,
-  PRIORITIES,
-  TYPES,
   type Difficulty,
   type Member,
   type Priority,
@@ -39,16 +29,15 @@ const tagStyle = {
   whiteSpace: "nowrap",
 } as const;
 
-const TYPE_ICONS: Record<TicketType, IconType> = {
-  feature: LuStar,
-  improvement: LuTrendingUp,
-  bug: LuBug,
-  tech: LuWrench,
-};
+export function TypeIcon({ icon }: { icon: string }) {
+  return createElement((TYPE_ICONS[icon] ?? TYPE_ICONS.star).icon, {
+    "aria-hidden": true,
+  });
+}
 
 export function TypeTag({ type }: { type: TicketType }) {
-  const label = TYPES.find((t) => t.id === type)?.label ?? "";
-  const Icon = TYPE_ICONS[type];
+  const def = useLists().types.find((t) => t.id === type);
+  const label = def?.label ?? type;
   return (
     <Flex
       align="center"
@@ -60,7 +49,7 @@ export function TypeTag({ type }: { type: TicketType }) {
       aria-label={`Type : ${label}`}
       title={`Type : ${label}`}
     >
-      <Icon aria-hidden="true" />
+      <TypeIcon icon={def?.icon ?? ""} />
       <Text as="span" aria-hidden="true">
         {label}
       </Text>
@@ -69,7 +58,8 @@ export function TypeTag({ type }: { type: TicketType }) {
 }
 
 export function PriorityTag({ priority }: { priority: Priority }) {
-  const label = PRIORITIES.find((p) => p.id === priority)?.label ?? "";
+  const label =
+    useLists().priorities.find((p) => p.id === priority)?.label ?? "";
   const name = `Priorité ${label.toLowerCase()}`;
   return (
     <Flex
@@ -96,7 +86,8 @@ export function PriorityTag({ priority }: { priority: Priority }) {
 }
 
 export function DifficultyTag({ difficulty }: { difficulty: Difficulty }) {
-  const label = DIFFICULTIES.find((d) => d.id === difficulty)?.label ?? "";
+  const label =
+    useLists().difficulties.find((d) => d.id === difficulty)?.label ?? "";
   const name = `Difficulté ${label.toLowerCase()}`;
   return (
     <Flex
@@ -169,6 +160,9 @@ export function CardContent({
   const shows = (field: Parameters<typeof cardShows>[1]) =>
     cardShows(settings, field);
   const counts = settings.card.counts;
+  const closed = useLists().columns.some(
+    (c) => c.id === ticket.status && c.closed,
+  );
   return (
     <>
       <Flex align="center" justify="space-between" gap="2">
@@ -184,7 +178,7 @@ export function CardContent({
         fontSize="14px"
         fontWeight="500"
         lineHeight="1.35"
-        color={ticket.status === "done" ? "app.muted" : "app.ink"}
+        color={closed ? "app.muted" : "app.ink"}
         overflowWrap="anywhere"
       >
         {ticket.title}
