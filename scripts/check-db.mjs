@@ -18,6 +18,7 @@ const TABLES = [
   "ticket_events",
   "ticket_images",
   "ticket_comments",
+  "project_settings",
 ];
 const BUCKET_OBJECTS =
   "select count(*)::int as n from storage.objects where bucket_id = 'ticket-images'";
@@ -103,6 +104,9 @@ async function run() {
   await client.query(
     "insert into storage.objects (bucket_id, name) values ('ticket-images', 'check-db/x.png')",
   );
+  await client.query(
+    "insert into project_settings (project_slug) values ('back-office') on conflict (project_slug) do nothing",
+  );
   const claudeComment = await one(
     "insert into ticket_comments (ticket_id, body) values ($1, 'check-db') returning id, author",
     [seeded.id],
@@ -179,6 +183,10 @@ async function run() {
     "insert into ticket_comments (ticket_id, body) values ($1, 'intrus')",
     [seeded.id],
   );
+  await mustFail(
+    "intruder writes settings",
+    "insert into project_settings (project_slug, settings) values ('notia', '{}') on conflict (project_slug) do update set settings = excluded.settings",
+  );
   ok("intruder cannot write");
 
   await as(memberEmail);
@@ -202,6 +210,37 @@ async function run() {
     `événement de création : ${JSON.stringify(createdEvent)}`,
   );
   ok("member writes");
+
+  const saved = await one(
+    "insert into project_settings (project_slug, settings) values ('notia', '{\"typeRequired\": false}') on conflict (project_slug) do update set settings = excluded.settings returning updated_by",
+  );
+  assert(saved.updated_by === memberEmail, `updated_by = ${saved.updated_by}`);
+  await client.query(
+    "insert into tickets (project_slug, title) values ('notia', 'sans type permis')",
+  );
+  await client.query(
+    "update project_settings set settings = '{\"typeRequired\": \"oui\"}' where project_slug = 'notia'",
+  );
+  await mustFail(
+    "malformed setting keeps the type required",
+    "insert into tickets (project_slug, title) values ('notia', 'x')",
+    [],
+    "P0001",
+  );
+  await mustFail(
+    "settings must be an object",
+    "update project_settings set settings = '[]' where project_slug = 'notia'",
+    [],
+    "23514",
+  );
+  await client.query(
+    "update project_settings set settings = '{}' where project_slug = 'notia'",
+  );
+  await mustFail(
+    "member deletes settings",
+    "delete from project_settings where project_slug = 'notia'",
+  );
+  ok("members set project settings, and they drive the required type");
 
   const comment = await one(
     "insert into ticket_comments (ticket_id, body) values ($1, 'commentaire') returning id, author",

@@ -59,6 +59,17 @@ export function Shell({
           >
             <NavLink to="/todo">Tableau</NavLink>
           </Link>
+          <Link
+            asChild
+            px="2.5"
+            py="1.5"
+            borderRadius="md"
+            fontWeight="500"
+            color="app.muted"
+            _currentPage={{ color: "app.ink", bg: "app.lane" }}
+          >
+            <NavLink to="/parametres">Paramètres</NavLink>
+          </Link>
         </Flex>
         <Flex ms="auto" align="center" gap="3">
           {actions}

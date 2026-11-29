@@ -1,17 +1,15 @@
 export type Status = "idea" | "todo" | "doing" | "blocked" | "review" | "done";
 
-export const COLUMNS: ReadonlyArray<{
-  id: Status;
-  label: string;
-  hiddenWhenEmpty?: boolean;
-}> = [
+export const COLUMNS: ReadonlyArray<{ id: Status; label: string }> = [
   { id: "idea", label: "Idées" },
   { id: "todo", label: "À faire" },
   { id: "doing", label: "En cours" },
-  { id: "blocked", label: "Bloqué", hiddenWhenEmpty: true },
+  { id: "blocked", label: "Bloqué" },
   { id: "review", label: "À valider" },
   { id: "done", label: "Fait" },
 ];
+
+import type { ProjectSettings } from "./settings";
 
 export type TicketType = "feature" | "improvement" | "bug" | "tech";
 
@@ -95,6 +93,7 @@ export interface Board {
   projects: Project[];
   members: Member[];
   tickets: Ticket[];
+  settings?: Record<string, ProjectSettings>;
 }
 
 export type TicketPatch = Partial<

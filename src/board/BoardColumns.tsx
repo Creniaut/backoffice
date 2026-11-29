@@ -27,7 +27,7 @@ import {
 } from "@dnd-kit/sortable";
 import { useState } from "react";
 import { LuPlus } from "react-icons/lu";
-import { shownColumns } from "./format";
+import { settingsFor, visibleColumns, type ProjectSettings } from "./settings";
 import { segmentGridStyle } from "./menuStyle";
 import { resolveDrop, resolveSortedDrop } from "./position";
 import { useUpdateTicket } from "./queries";
@@ -40,6 +40,7 @@ const DONE_VISIBLE = 5;
 
 interface ColumnsProps {
   board: Board;
+  settingsList: ProjectSettings[];
   tickets: Ticket[];
   selectedId: number | null;
   sortMode: SortMode;
@@ -141,6 +142,7 @@ function Lane({
               board.members.find((m) => m.email === ticket.assigneeEmail) ??
               null
             }
+            settings={settingsFor(board, ticket.projectSlug)}
             selected={ticket.id === selectedId}
             onOpen={onOpen}
           />
@@ -249,6 +251,7 @@ function PhoneColumnPicker({
 
 export function BoardColumns({
   board,
+  settingsList,
   tickets,
   selectedId,
   sortMode,
@@ -282,7 +285,7 @@ export function BoardColumns({
   };
 
   const active = tickets.find((t) => t.id === activeId);
-  const columns = shownColumns(tickets);
+  const columns = visibleColumns(settingsList, tickets);
   const phoneShown = columns.some((c) => c.id === phoneColumn)
     ? phoneColumn
     : "doing";
@@ -345,6 +348,7 @@ export function BoardColumns({
                   board.members.find((m) => m.email === active.assigneeEmail) ??
                   null
                 }
+                settings={settingsFor(board, active.projectSlug)}
               />
             </Box>
           ) : null}

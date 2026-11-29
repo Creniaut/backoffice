@@ -37,6 +37,8 @@ Ce repo fait évoluer le code et le schéma du tableau ; les autres projets y li
 - Type, priorité et difficulté à chaque ticket créé, à revoir si le sujet change : `type` (`feature` nouvelle fonctionnalité,
   `improvement` amélioration de l'existant, `bug`, `tech` technique : refacto, dépendances, CI, doc) est obligatoire à la création,
   `priority` (`high`, `medium`, `low`) dit l'urgence, `difficulty` (`easy`, `medium`, `hard`) l'effort.
+- Avant de créer un ticket, lire les réglages du projet (`project_settings`, aucune ligne = réglages par défaut) :
+  un type pris dans `types` (tous si la clé manque), aucun champ dont `fields.<champ>` vaut `false`, aucun état dont `columns.<état>` vaut `hidden`.
 - Ne jamais supprimer un ticket ni changer son responsable. Ne pas toucher à `members`, `projects` ni aux images sans demande.
 - Tableau injoignable (outils `supabase-backoffice` absents, « Needs authentication », erreur d'accès) : le dire tout de suite,
   sans passer par `DATABASE_URL` pour les tickets, et donner la marche à suivre de `README.md`, « Si le tableau ne répond pas »
@@ -50,6 +52,9 @@ where project_slug = 'back-office' and status <> 'done' order by status, priorit
 -- Un ticket parle-t-il déjà du sujet ?
 select id, title, status from tickets
 where project_slug = 'back-office' and (title ilike '%<mot>%' or description ilike '%<mot>%');
+
+-- Réglages du projet (aucune ligne = réglages par défaut)
+select settings from project_settings where project_slug = 'back-office';
 
 -- Créer en haut de sa colonne ('idea' ou 'todo', le même aux deux endroits)
 insert into tickets (project_slug, title, description, type, status, priority, difficulty, position)

@@ -24,6 +24,7 @@ import { LevelPicker } from "./LevelPicker";
 import { MemberAvatar } from "./MemberAvatar";
 import { topPosition } from "./position";
 import { activeProjects } from "./projects";
+import { settingsFor, statusChoices, typeChoices } from "./settings";
 import { useDeleteTicket, useUpdateTicket } from "./queries";
 import { TicketHistory } from "./TicketHistory";
 import { ProjectTag, TicketNumber } from "./TicketCard";
@@ -33,7 +34,6 @@ import {
   COLUMNS,
   DIFFICULTIES,
   PRIORITIES,
-  TYPES,
   type Board,
   type Member,
   type Status,
@@ -71,9 +71,11 @@ function Section({
 const FieldLabel = chakra("label", { base: labelStyle });
 
 function StatusPicker({
+  options,
   value,
   onChange,
 }: {
+  options: typeof COLUMNS;
   value: Status;
   onChange: (status: Status) => void;
 }) {
@@ -86,12 +88,12 @@ function StatusPicker({
       {...segmentGridStyle}
       value={value}
       onValueChange={({ value: next }) => {
-        const column = COLUMNS.find((c) => c.id === next);
+        const column = options.find((c) => c.id === next);
         if (column && column.id !== value) onChange(column.id);
       }}
     >
       <SegmentGroup.Indicator />
-      {COLUMNS.map((column) => (
+      {options.map((column) => (
         <SegmentGroup.Item key={column.id} value={column.id} flex="1" px="2">
           <SegmentGroup.ItemText
             display="inline-flex"
@@ -327,6 +329,8 @@ function OpenTicketDrawer({
   if (project && !projectChoices.includes(project))
     projectChoices.push(project);
   const save = (patch: TicketPatch) => update.mutate({ id: ticket.id, patch });
+  const settings = settingsFor(board, ticket.projectSlug);
+  const { fields } = settings;
 
   useEffect(() => {
     panel.current?.focus({ preventScroll: true });
@@ -347,7 +351,8 @@ function OpenTicketDrawer({
       const clipboard = event.clipboardData;
       const files = Array.from(clipboard?.files ?? []);
       const text = Array.from(clipboard?.types ?? []).includes("text/plain");
-      if (files.length === 0 || inOtherLayer(event.target)) return;
+      if (!fields.images || files.length === 0 || inOtherLayer(event.target))
+        return;
       if (text && isTextField(event.target)) return;
       event.preventDefault();
       addImages(files);
@@ -383,7 +388,7 @@ function OpenTicketDrawer({
       }}
       onDrop={(event) => {
         const files = Array.from(event.dataTransfer?.files ?? []);
-        if (files.length === 0) return;
+        if (!fields.images || files.length === 0) return;
         event.preventDefault();
         addImages(files);
       }}
@@ -452,6 +457,7 @@ function OpenTicketDrawer({
 
         <Section title="Colonne">
           <StatusPicker
+            options={statusChoices(settings, ticket.status)}
             value={ticket.status}
             onChange={(status) =>
               save({ status, position: topPosition(board.tickets, status) })
@@ -459,32 +465,38 @@ function OpenTicketDrawer({
           />
         </Section>
 
-        <Section title="Type">
-          <LevelPicker
-            label="Type"
-            options={TYPES}
-            value={ticket.type}
-            onChange={(type) => save({ type })}
-          />
-        </Section>
+        {fields.type && (
+          <Section title="Type">
+            <LevelPicker
+              label="Type"
+              options={typeChoices(settings, ticket.type)}
+              value={ticket.type}
+              onChange={(type) => save({ type })}
+            />
+          </Section>
+        )}
 
-        <Section title="Priorité">
-          <LevelPicker
-            label="Priorité"
-            options={PRIORITIES}
-            value={ticket.priority}
-            onChange={(priority) => save({ priority })}
-          />
-        </Section>
+        {fields.priority && (
+          <Section title="Priorité">
+            <LevelPicker
+              label="Priorité"
+              options={PRIORITIES}
+              value={ticket.priority}
+              onChange={(priority) => save({ priority })}
+            />
+          </Section>
+        )}
 
-        <Section title="Difficulté">
-          <LevelPicker
-            label="Difficulté"
-            options={DIFFICULTIES}
-            value={ticket.difficulty}
-            onChange={(difficulty) => save({ difficulty })}
-          />
-        </Section>
+        {fields.difficulty && (
+          <Section title="Difficulté">
+            <LevelPicker
+              label="Difficulté"
+              options={DIFFICULTIES}
+              value={ticket.difficulty}
+              onChange={(difficulty) => save({ difficulty })}
+            />
+          </Section>
+        )}
 
         <Section title="Qui s'en occupe">
           <AssigneePicker
@@ -494,46 +506,52 @@ function OpenTicketDrawer({
           />
         </Section>
 
-        <Stack gap="1.5">
-          <FieldLabel htmlFor="ticket-link">Lien</FieldLabel>
-          <Flex gap="2">
-            <Input
-              id="ticket-link"
-              size="sm"
-              type="url"
-              placeholder="https://github.com/…"
-              key={ticket.link ?? ""}
-              defaultValue={ticket.link ?? ""}
-              onBlur={(event) => {
-                const link = event.target.value.trim() || null;
-                if (link !== ticket.link) save({ link });
-              }}
-            />
-            {ticket.link && (
-              <Button asChild size="sm" variant="outline" flex="none">
-                <a
-                  href={ticket.link}
-                  target="_blank"
-                  rel="noreferrer"
-                  aria-label={`Ouvrir ${linkLabel(ticket.link)}`}
-                >
-                  Ouvrir
-                  <LuExternalLink aria-hidden="true" />
-                </a>
-              </Button>
-            )}
-          </Flex>
-        </Stack>
+        {fields.link && (
+          <Stack gap="1.5">
+            <FieldLabel htmlFor="ticket-link">Lien</FieldLabel>
+            <Flex gap="2">
+              <Input
+                id="ticket-link"
+                size="sm"
+                type="url"
+                placeholder="https://github.com/…"
+                key={ticket.link ?? ""}
+                defaultValue={ticket.link ?? ""}
+                onBlur={(event) => {
+                  const link = event.target.value.trim() || null;
+                  if (link !== ticket.link) save({ link });
+                }}
+              />
+              {ticket.link && (
+                <Button asChild size="sm" variant="outline" flex="none">
+                  <a
+                    href={ticket.link}
+                    target="_blank"
+                    rel="noreferrer"
+                    aria-label={`Ouvrir ${linkLabel(ticket.link)}`}
+                  >
+                    Ouvrir
+                    <LuExternalLink aria-hidden="true" />
+                  </a>
+                </Button>
+              )}
+            </Flex>
+          </Stack>
+        )}
 
         <Description ticket={ticket} />
 
-        <Section title="Images">
-          <TicketImages ticketId={ticket.id} />
-        </Section>
+        {fields.images && (
+          <Section title="Images">
+            <TicketImages ticketId={ticket.id} />
+          </Section>
+        )}
 
-        <Section title="Commentaires">
-          <TicketComments ticketId={ticket.id} members={board.members} />
-        </Section>
+        {fields.comments && (
+          <Section title="Commentaires">
+            <TicketComments ticketId={ticket.id} members={board.members} />
+          </Section>
+        )}
 
         <Section title="Historique">
           <TicketHistory ticketId={ticket.id} members={board.members} />
