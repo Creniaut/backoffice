@@ -617,6 +617,39 @@ async function checkUserFeedback() {
   );
   ok("feedback creates an idea and purges year-old ones");
 
+  const group = "Signalement · question check-db ·";
+  await asAnon();
+  const first = await one(
+    "select public.submit_user_feedback($1, $2, 'premier', $3) as id",
+    [secret, `${group} a`, group],
+  );
+  const second = await one(
+    "select public.submit_user_feedback($1, $2, 'second', $3) as id",
+    [secret, `${group} b`, group],
+  );
+  await asClaude();
+  const comment = await one(
+    "select author, body from ticket_comments where ticket_id = $1",
+    [first.id],
+  );
+  assert(
+    second.id === first.id &&
+      comment?.author === "Retour joueur" &&
+      comment?.body === "second",
+    `regroupement : ${JSON.stringify({ first, second, comment })}`,
+  );
+  await client.query("update tickets set status = 'done' where id = $1", [
+    first.id,
+  ]);
+  await asAnon();
+  const third = await one(
+    "select public.submit_user_feedback($1, $2, 'troisième', $3) as id",
+    [secret, `${group} c`, group],
+  );
+  await asClaude();
+  assert(third.id !== first.id, "un ticket fermé reçoit encore les signalements");
+  ok("feedback with a group comments on the open ticket");
+
   const { n } = await one(
     "select count(*)::int as n from tickets where project_slug = $1 and created_at > now() - interval '1 hour'",
     [FEEDBACK_PROJECT],
