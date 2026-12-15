@@ -6,12 +6,12 @@ import { HubPage } from "./hub/HubPage";
 export function AppRoutes() {
   return (
     <Routes>
-      <Route path="/" element={<Navigate to="/todo" replace />} />
+      <Route path="/" element={<HubPage />} />
       <Route path="/todo" element={<BoardPage />} />
       <Route path="/todo/:project" element={<BoardPage />} />
-      <Route path="/hub" element={<HubPage />} />
+      <Route path="/hub" element={<Navigate to="/" replace />} />
       <Route path="/parametres" element={<SettingsPage />} />
-      <Route path="*" element={<Navigate to="/todo" replace />} />
+      <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
   );
 }
