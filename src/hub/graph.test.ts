@@ -1,5 +1,5 @@
 import {
-  branchColors,
+  branchTones,
   buildGraph,
   clickAction,
   countLabel,
@@ -103,10 +103,11 @@ describe("buildGraph", () => {
     ]);
   });
 
-  it("colours a branch with its project", () => {
-    expect(
-      branchColors(graph.nodes, new Map([["notia", "oklch(0.5 0.1 200)"]])),
-    ).toEqual(new Map([["notias", "oklch(0.5 0.1 200)"]]));
+  it("gives each branch its own tone, in a stable order", () => {
+    const tones = branchTones(graph.nodes);
+    const branches = graph.nodes.filter((n) => n.depth === 1).map((n) => n.id);
+    expect([...tones.keys()]).toEqual([...branches].sort());
+    expect(new Set(tones.values()).size).toBe(branches.length);
   });
 });
 

@@ -21,9 +21,23 @@ import { useSaveNodePosition } from "./queries";
 type Node = NodeObject<GraphNode>;
 type Link = LinkObject<GraphNode, Pick<GraphLink, "cross" | "trunk">>;
 
-const RADIUS = [14, 10];
-const LEAF_RADIUS = 5;
-const TASKS_RADIUS = 7;
+const RADIUS = [24, 17];
+const LEAF_RADIUS = 9;
+const TASKS_RADIUS = 16;
+const FONT = '"Instrument Sans", system-ui, sans-serif';
+
+function flatten(strength: number) {
+  let all: Node[] = [];
+  const force = (alpha: number) => {
+    for (const node of all) {
+      node.vy = (node.vy ?? 0) - (node.y ?? 0) * strength * alpha;
+    }
+  };
+  force.initialize = (nodes: Node[]) => {
+    all = nodes;
+  };
+  return force;
+}
 
 function radius(node: Node): number {
   if (node.kind === "tasks") return TASKS_RADIUS;
@@ -35,7 +49,7 @@ function endId(end: Link["source"]): string {
 }
 
 function token(css: CSSStyleDeclaration | null, name: string): string {
-  return css?.getPropertyValue(`--chakra-colors-app-${name}`).trim() || "gray";
+  return css?.getPropertyValue(`--chakra-colors-hub-${name}`).trim() || "gray";
 }
 
 export default function HubGraph({
@@ -87,18 +101,32 @@ export default function HubGraph({
   useEffect(() => {
     const graph = graphRef.current;
     if (!graph) return;
-    graph.d3Force("charge")?.strength?.(-300);
+    graph.d3Force("charge")?.strength?.(-900);
     graph
       .d3Force("link")
-      ?.distance?.((l: Link) => (l.trunk ? 120 : 70))
+      ?.distance?.((l: Link) => (l.trunk ? 210 : 125))
       .strength?.((l: Link) => (l.cross ? 0 : 0.8));
+    graph.d3Force("flatten", flatten(0.09));
     graph.d3ReheatSimulation();
   }, [size.width]);
 
+  const calm = useMemo(
+    () =>
+      window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false,
+    [],
+  );
   const dim = (id: string) => (around && !around.has(id) ? 0.18 : 1);
 
   return (
-    <Box ref={box} flex="1" minH="420px" position="relative" overflow="hidden">
+    <Box
+      ref={box}
+      flex="1"
+      minH="420px"
+      minW="0"
+      bg="hub.night"
+      position="relative"
+      overflow="hidden"
+    >
       {size.width > 0 && (
         <ForceGraph2D<GraphNode, Pick<GraphLink, "cross" | "trunk">>
           ref={graphRef}
@@ -115,13 +143,13 @@ export default function HubGraph({
             const r = radius(node);
             const fill =
               node.depth === 0
-                ? token(css, "accent")
-                : (colors.get(node.branch) ?? token(css, "muted"));
+                ? token(css, "gold")
+                : token(css, colors.get(node.branch) ?? "muted");
             ctx.globalAlpha = dim(node.id);
             ctx.beginPath();
             ctx.arc(x, y, r, 0, 2 * Math.PI);
             if (isPending(node)) {
-              ctx.fillStyle = token(css, "bg");
+              ctx.fillStyle = token(css, "night");
               ctx.fill();
               ctx.lineWidth = 1.5;
               ctx.strokeStyle = fill;
@@ -132,28 +160,40 @@ export default function HubGraph({
               ctx.fillStyle = fill;
               ctx.fill();
             }
-            const top = y + r + 5;
-            const big = node.depth < 2;
+            const count =
+              node.kind === "tasks" && node.projectSlug
+                ? counts.get(node.projectSlug)
+                : undefined;
             ctx.textAlign = "center";
+            if (count) {
+              ctx.textBaseline = "middle";
+              ctx.font = `700 13px ${FONT}`;
+              ctx.fillStyle = token(css, "night");
+              ctx.fillText(String(count.open), x, y + 1);
+            }
+            const top = y + r + 7;
+            const big = node.depth < 2;
+            const write = (value: string, at: number, color: string) => {
+              ctx.lineWidth = 4;
+              ctx.lineJoin = "round";
+              ctx.strokeStyle = token(css, "night");
+              ctx.strokeText(value, x, at);
+              ctx.fillStyle = color;
+              ctx.fillText(value, x, at);
+            };
             ctx.textBaseline = "top";
-            ctx.font = `600 ${big ? 14 : 11}px "Instrument Sans", system-ui, sans-serif`;
-            ctx.fillStyle = token(css, "ink");
-            ctx.fillText(node.label, x, top);
-            if (node.kind === "tasks" && node.projectSlug) {
-              ctx.font = `400 10px "Instrument Sans", system-ui, sans-serif`;
-              ctx.fillStyle = token(css, "muted");
-              ctx.fillText(
-                countLabel(counts.get(node.projectSlug)),
-                x,
-                top + (big ? 17 : 14),
-              );
+            ctx.font = `600 ${big ? 17 : 13}px ${FONT}`;
+            write(node.label, top, token(css, "text"));
+            if (count) {
+              ctx.font = `400 12px ${FONT}`;
+              write(countLabel(count), top + 17, token(css, "muted"));
             }
             ctx.globalAlpha = 1;
           }}
           nodePointerAreaPaint={(node, color, ctx) => {
             ctx.fillStyle = color;
             ctx.beginPath();
-            ctx.arc(node.x ?? 0, node.y ?? 0, radius(node) + 6, 0, 2 * Math.PI);
+            ctx.arc(node.x ?? 0, node.y ?? 0, radius(node) + 8, 0, 2 * Math.PI);
             ctx.fill();
           }}
           linkColor={(l) =>
@@ -161,12 +201,16 @@ export default function HubGraph({
             !(around.has(endId(l.source)) && around.has(endId(l.target)))
               ? "transparent"
               : l.cross
-                ? token(css, "claude")
+                ? token(css, "gold")
                 : token(css, "line")
           }
-          linkWidth={(l) => (l.trunk ? 2 : 1.2)}
+          linkWidth={(l) => (l.cross ? 1.5 : l.trunk ? 2.5 : 1.5)}
           linkCurvature={(l) => (l.cross ? 0.3 : 0.1)}
-          linkLineDash={(l) => (l.cross ? [2, 5] : null)}
+          linkLineDash={(l) => (l.cross ? [3, 6] : null)}
+          linkDirectionalParticles={(l) => (l.cross && !calm ? 2 : 0)}
+          linkDirectionalParticleSpeed={0.006}
+          linkDirectionalParticleWidth={4}
+          linkDirectionalParticleColor={() => token(css, "gold")}
           onNodeHover={(node) => {
             setHover(node ? node.id : null);
             if (box.current) {
@@ -200,7 +244,7 @@ export default function HubGraph({
           onEngineStop={() => {
             if (fitted.current) return;
             fitted.current = true;
-            graphRef.current?.zoomToFit(400, 60);
+            graphRef.current?.zoomToFit(400, 90);
           }}
         />
       )}

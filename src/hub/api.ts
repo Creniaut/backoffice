@@ -31,7 +31,6 @@ interface LinkRow {
 export interface HubMap {
   nodes: HubNode[];
   links: HubLink[];
-  projectColors: Map<string, string>;
 }
 
 export interface HubCounts {
@@ -48,7 +47,7 @@ function unwrap<T>({ data, error }: Response<T>): T {
 }
 
 export async function fetchHubMap(): Promise<HubMap> {
-  const [nodes, links, projects] = await Promise.all([
+  const [nodes, links] = await Promise.all([
     supabase
       .from("hub_nodes")
       .select(
@@ -56,7 +55,6 @@ export async function fetchHubMap(): Promise<HubMap> {
       )
       .order("created_at"),
     supabase.from("hub_links").select("a_id, b_id"),
-    supabase.from("projects").select("slug, color"),
   ]);
   return {
     nodes: (unwrap<NodeRow[]>(nodes) ?? []).map((row) => ({
@@ -74,11 +72,6 @@ export async function fetchHubMap(): Promise<HubMap> {
       aId: row.a_id,
       bId: row.b_id,
     })),
-    projectColors: new Map(
-      (unwrap<Array<{ slug: string; color: string }>>(projects) ?? []).map(
-        (p) => [p.slug, p.color],
-      ),
-    ),
   };
 }
 
