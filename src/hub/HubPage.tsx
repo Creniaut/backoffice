@@ -3,66 +3,74 @@ import {
   Button,
   Center,
   Flex,
-  Link,
   List,
   Spinner,
   Stack,
   Text,
 } from "@chakra-ui/react";
-import { lazy, Suspense, useMemo } from "react";
-import { Link as RouterLink } from "react-router";
+import { lazy, Suspense, useCallback, useMemo, useState } from "react";
 import {
   branchTones,
   buildGraph,
-  clickAction,
   countLabel,
   countTickets,
+  isPending,
+  subjectTickets,
   treeOrder,
   type GraphNode,
   type TicketCount,
 } from "./graph";
+import { HubDrawer } from "./HubDrawer";
 import { useHubCounts, useHubMap } from "./queries";
 
 const HubGraph = lazy(() => import("./HubGraph"));
 
-function SubjectLink({
+function toneOf(node: GraphNode, tones: Map<string, string>): string {
+  return node.depth === 0 ? "gold" : (tones.get(node.branch) ?? "muted");
+}
+
+function SubjectButton({
   node,
+  tone,
   count,
+  onSelect,
 }: {
   node: GraphNode;
+  tone: string;
   count: TicketCount | undefined;
+  onSelect: (id: string) => void;
 }) {
-  const action = clickAction(node);
-  if (action?.type === "board") {
-    return (
-      <Link asChild color="hub.text">
-        <RouterLink to={action.to}>
-          {node.label}
-          <Text as="span" color="hub.muted" ms="1.5">
-            {countLabel(count)}
-          </Text>
-        </RouterLink>
-      </Link>
-    );
-  }
-  if (action?.type === "external") {
-    return (
-      <Link href={action.url} target="_blank" rel="noopener" color="hub.text">
-        {node.label}
-      </Link>
-    );
-  }
   return (
-    <Text as="span" color="hub.muted">
+    <Button
+      variant="plain"
+      size="sm"
+      h="auto"
+      minH="8"
+      px="2"
+      py="1"
+      justifyContent="flex-start"
+      textAlign="start"
+      fontWeight={node.depth < 2 ? "600" : "400"}
+      color={isPending(node) ? "hub.muted" : "hub.text"}
+      _hover={{ bg: "hub.edge" }}
+      onClick={() => onSelect(node.id)}
+    >
+      <Box flex="none" w="8px" h="8px" borderRadius="full" bg={`hub.${tone}`} />
       {node.label}
-      {node.kind === "group" ? "" : " (à brancher)"}
-    </Text>
+      {node.kind === "tasks" && node.projectSlug && (
+        <Text as="span" color="hub.muted" fontWeight="400">
+          {countLabel(count)}
+        </Text>
+      )}
+    </Button>
   );
 }
 
 export function HubPage() {
   const map = useHubMap();
   const counts = useHubCounts();
+  const [selected, setSelected] = useState<string | null>(null);
+  const close = useCallback(() => setSelected(null), []);
 
   const graph = useMemo(
     () => (map.data ? buildGraph(map.data.nodes, map.data.links) : null),
@@ -75,16 +83,15 @@ export function HubPage() {
         : new Map<string, TicketCount>(),
     [counts.data],
   );
-  const colors = useMemo(
-    () =>
-      graph && map.data ? branchTones(graph.nodes) : new Map<string, string>(),
-    [graph, map.data],
+  const tones = useMemo(
+    () => (graph ? branchTones(graph.nodes) : new Map<string, string>()),
+    [graph],
   );
 
   if (map.isPending) {
     return (
-      <Center flex="1">
-        <Spinner color="app.muted" />
+      <Center flex="1" bg="hub.night">
+        <Spinner color="hub.muted" />
       </Center>
     );
   }
@@ -102,6 +109,8 @@ export function HubPage() {
       </Center>
     );
   }
+
+  const open = graph.nodes.find((node) => node.id === selected) ?? null;
 
   return (
     <Flex
@@ -122,64 +131,72 @@ export function HubPage() {
           nodes={graph.nodes}
           links={graph.links}
           counts={ticketCounts}
-          colors={colors}
+          colors={tones}
+          selected={selected}
+          onSelect={setSelected}
         />
       </Suspense>
       <Box
-        as="nav"
-        aria-label="Sujets"
+        as="aside"
+        aria-label={open ? open.label : "Sujets"}
         flex="none"
-        w={{ base: "auto", lg: "280px" }}
-        maxH={{ base: "40%", lg: "none" }}
+        w={{ base: "auto", lg: "340px" }}
+        maxH={{ base: "45%", lg: "none" }}
         overflowY="auto"
         px="5"
-        py="4"
+        py="5"
         fontSize="sm"
+        bg="hub.panel"
         borderTopWidth={{ base: "1px", lg: "0" }}
         borderLeftWidth={{ base: "0", lg: "1px" }}
-        bg="hub.panel"
         borderColor="hub.edge"
       >
-        <Text fontWeight="600" mb="3">
-          Sujets
-        </Text>
-        {counts.isError && (
-          <Text color="hub.muted" mb="2">
-            Les compteurs de tickets n'ont pas pu être chargés.
-          </Text>
+        {open ? (
+          <HubDrawer
+            node={open}
+            nodes={graph.nodes}
+            tone={toneOf(open, tones)}
+            tickets={subjectTickets(
+              open,
+              counts.data?.tickets ?? [],
+              counts.data?.closedStatuses ?? [],
+            )}
+            statusLabels={counts.data?.statusLabels ?? {}}
+            onSelect={setSelected}
+            onClose={close}
+          />
+        ) : (
+          <Box as="nav" aria-label="Sujets">
+            <Text fontWeight="600" mb="3">
+              Sujets
+            </Text>
+            {counts.isError && (
+              <Text color="hub.muted" mb="2">
+                Les compteurs de tickets n'ont pas pu être chargés.
+              </Text>
+            )}
+            <List.Root variant="plain" gap="0.5">
+              {treeOrder(graph.nodes).map((node) => (
+                <List.Item
+                  key={node.id}
+                  ps={`${node.depth * 14}px`}
+                  mt={node.depth === 1 ? "2" : "0"}
+                >
+                  <SubjectButton
+                    node={node}
+                    tone={toneOf(node, tones)}
+                    count={
+                      node.projectSlug
+                        ? ticketCounts.get(node.projectSlug)
+                        : undefined
+                    }
+                    onSelect={setSelected}
+                  />
+                </List.Item>
+              ))}
+            </List.Root>
+          </Box>
         )}
-        <List.Root variant="plain" gap="1">
-          {treeOrder(graph.nodes).map((node) => (
-            <List.Item
-              key={node.id}
-              ps={`${node.depth * 14}px`}
-              fontWeight={node.depth < 2 ? "600" : "400"}
-              mt={node.depth === 1 ? "2" : "0"}
-            >
-              <Box
-                as="span"
-                display="inline-block"
-                w="8px"
-                h="8px"
-                me="2"
-                borderRadius="full"
-                bg={
-                  node.depth === 0
-                    ? "hub.gold"
-                    : `hub.${colors.get(node.branch) ?? "muted"}`
-                }
-              />
-              <SubjectLink
-                node={node}
-                count={
-                  node.projectSlug
-                    ? ticketCounts.get(node.projectSlug)
-                    : undefined
-                }
-              />
-            </List.Item>
-          ))}
-        </List.Root>
       </Box>
     </Flex>
   );

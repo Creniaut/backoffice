@@ -5,10 +5,8 @@ import ForceGraph2D, {
   type LinkObject,
   type NodeObject,
 } from "react-force-graph-2d";
-import { useNavigate } from "react-router";
 import { toaster } from "../components/toaster";
 import {
-  clickAction,
   countLabel,
   isPending,
   neighbours,
@@ -57,13 +55,16 @@ export default function HubGraph({
   links,
   counts,
   colors,
+  selected,
+  onSelect,
 }: {
   nodes: GraphNode[];
   links: GraphLink[];
   counts: Map<string, TicketCount>;
   colors: Map<string, string>;
+  selected: string | null;
+  onSelect: (id: string) => void;
 }) {
-  const navigate = useNavigate();
   const save = useSaveNodePosition();
   const box = useRef<HTMLDivElement>(null);
   const graphRef = useRef<ForceGraphMethods<Node, Link>>(undefined);
@@ -160,6 +161,13 @@ export default function HubGraph({
               ctx.fillStyle = fill;
               ctx.fill();
             }
+            if (node.id === selected) {
+              ctx.beginPath();
+              ctx.arc(x, y, r + 6, 0, 2 * Math.PI);
+              ctx.lineWidth = 3;
+              ctx.strokeStyle = token(css, "gold");
+              ctx.stroke();
+            }
             const count =
               node.kind === "tasks" && node.projectSlug
                 ? counts.get(node.projectSlug)
@@ -214,17 +222,10 @@ export default function HubGraph({
           onNodeHover={(node) => {
             setHover(node ? node.id : null);
             if (box.current) {
-              box.current.style.cursor =
-                node && clickAction(node) ? "pointer" : "";
+              box.current.style.cursor = node ? "pointer" : "";
             }
           }}
-          onNodeClick={(node) => {
-            const action = clickAction(node);
-            if (action?.type === "board") void navigate(action.to);
-            if (action?.type === "external") {
-              window.open(action.url, "_blank", "noopener");
-            }
-          }}
+          onNodeClick={(node) => onSelect(node.id)}
           onNodeDragEnd={(node) => {
             if (node.x === undefined || node.y === undefined) return;
             node.fx = node.x;

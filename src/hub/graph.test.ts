@@ -4,10 +4,14 @@ import {
   clickAction,
   countLabel,
   countTickets,
+  drawerAction,
+  lineageLabels,
+  subjectTickets,
   isPending,
   neighbours,
   treeOrder,
   type HubNode,
+  type TicketRow,
 } from "./graph";
 
 function node(partial: Partial<HubNode> & Pick<HubNode, "id">): HubNode {
@@ -16,6 +20,7 @@ function node(partial: Partial<HubNode> & Pick<HubNode, "id">): HubNode {
     parentId: null,
     kind: "group",
     url: null,
+    description: null,
     projectSlug: null,
     x: null,
     y: null,
@@ -153,5 +158,81 @@ describe("clickAction", () => {
     expect(isPending({ kind: "group", url: null, projectSlug: null })).toBe(
       false,
     );
+  });
+});
+
+describe("drawer", () => {
+  const graph = buildGraph(rows, []);
+  const tickets: TicketRow[] = [
+    {
+      id: 1,
+      title: "a",
+      projectSlug: "notia",
+      status: "todo",
+      hubNodeId: null,
+    },
+    {
+      id: 2,
+      title: "b",
+      projectSlug: "notia",
+      status: "idea",
+      hubNodeId: "analytics",
+    },
+    {
+      id: 3,
+      title: "c",
+      projectSlug: "notia",
+      status: "done",
+      hubNodeId: "analytics",
+    },
+    {
+      id: 4,
+      title: "d",
+      projectSlug: "societe",
+      status: "doing",
+      hubNodeId: "analytics",
+    },
+  ];
+  const find = (id: string) => {
+    const found = graph.nodes.find((n) => n.id === id);
+    if (!found) throw new Error(id);
+    return found;
+  };
+  const ids = (list: TicketRow[]) => list.map((ticket) => ticket.id);
+
+  it("lists a tasks subject's tickets by project, ideas apart, closed ones out", () => {
+    const mine = subjectTickets(find("tasks"), tickets, ["done"]);
+    expect(ids(mine.open)).toEqual([1]);
+    expect(ids(mine.ideas)).toEqual([2]);
+  });
+
+  it("lists another subject's tickets by attachment, whatever the project", () => {
+    const mine = subjectTickets(find("analytics"), tickets, ["done"]);
+    expect(ids(mine.open)).toEqual([4]);
+    expect(ids(mine.ideas)).toEqual([2]);
+  });
+
+  it("sends a group to the board of its tasks and the root to every project", () => {
+    expect(drawerAction(graph.nodes, find("notias"))).toEqual({
+      type: "board",
+      to: "/todo/notia",
+    });
+    expect(drawerAction(graph.nodes, find("sas"))).toEqual({
+      type: "board",
+      to: "/todo",
+    });
+    expect(drawerAction(graph.nodes, find("legal"))).toBeNull();
+    expect(drawerAction(graph.nodes, find("analytics"))).toEqual({
+      type: "external",
+      url: "https://analytics.notias.fr",
+    });
+  });
+
+  it("names the parents of a subject, root first", () => {
+    expect(lineageLabels(graph.nodes, find("tasks"))).toEqual([
+      "sas",
+      "notias",
+    ]);
+    expect(lineageLabels(graph.nodes, find("sas"))).toEqual([]);
   });
 });
