@@ -162,18 +162,16 @@ export function countLabel(count: TicketCount | undefined): string {
     : openText;
 }
 
-export function branchColors(
-  nodes: GraphNode[],
-  projectColors: Map<string, string>,
-): Map<string, string> {
-  const colors = new Map<string, string>();
-  for (const node of nodes) {
-    const color = node.projectSlug
-      ? projectColors.get(node.projectSlug)
-      : undefined;
-    if (color && !colors.has(node.branch)) colors.set(node.branch, color);
-  }
-  return colors;
+export const BRANCH_TONES = ["branch1", "branch2", "branch3", "branch4"];
+
+export function branchTones(nodes: GraphNode[]): Map<string, string> {
+  const branches = nodes
+    .filter((node) => node.depth === 1)
+    .map((node) => node.id)
+    .sort();
+  return new Map(
+    branches.map((id, i) => [id, BRANCH_TONES[i % BRANCH_TONES.length]]),
+  );
 }
 
 export function treeOrder(nodes: GraphNode[]): GraphNode[] {

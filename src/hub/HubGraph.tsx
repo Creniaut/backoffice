@@ -49,7 +49,7 @@ function endId(end: Link["source"]): string {
 }
 
 function token(css: CSSStyleDeclaration | null, name: string): string {
-  return css?.getPropertyValue(`--chakra-colors-app-${name}`).trim() || "gray";
+  return css?.getPropertyValue(`--chakra-colors-hub-${name}`).trim() || "gray";
 }
 
 export default function HubGraph({
@@ -110,6 +110,11 @@ export default function HubGraph({
     graph.d3ReheatSimulation();
   }, [size.width]);
 
+  const calm = useMemo(
+    () =>
+      window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false,
+    [],
+  );
   const dim = (id: string) => (around && !around.has(id) ? 0.18 : 1);
 
   return (
@@ -118,6 +123,7 @@ export default function HubGraph({
       flex="1"
       minH="420px"
       minW="0"
+      bg="hub.night"
       position="relative"
       overflow="hidden"
     >
@@ -137,13 +143,13 @@ export default function HubGraph({
             const r = radius(node);
             const fill =
               node.depth === 0
-                ? token(css, "accent")
-                : (colors.get(node.branch) ?? token(css, "muted"));
+                ? token(css, "gold")
+                : token(css, colors.get(node.branch) ?? "muted");
             ctx.globalAlpha = dim(node.id);
             ctx.beginPath();
             ctx.arc(x, y, r, 0, 2 * Math.PI);
             if (isPending(node)) {
-              ctx.fillStyle = token(css, "bg");
+              ctx.fillStyle = token(css, "night");
               ctx.fill();
               ctx.lineWidth = 1.5;
               ctx.strokeStyle = fill;
@@ -162,7 +168,7 @@ export default function HubGraph({
             if (count) {
               ctx.textBaseline = "middle";
               ctx.font = `700 13px ${FONT}`;
-              ctx.fillStyle = token(css, "bg");
+              ctx.fillStyle = token(css, "night");
               ctx.fillText(String(count.open), x, y + 1);
             }
             const top = y + r + 7;
@@ -170,14 +176,14 @@ export default function HubGraph({
             const write = (value: string, at: number, color: string) => {
               ctx.lineWidth = 4;
               ctx.lineJoin = "round";
-              ctx.strokeStyle = token(css, "bg");
+              ctx.strokeStyle = token(css, "night");
               ctx.strokeText(value, x, at);
               ctx.fillStyle = color;
               ctx.fillText(value, x, at);
             };
             ctx.textBaseline = "top";
             ctx.font = `600 ${big ? 17 : 13}px ${FONT}`;
-            write(node.label, top, token(css, "ink"));
+            write(node.label, top, token(css, "text"));
             if (count) {
               ctx.font = `400 12px ${FONT}`;
               write(countLabel(count), top + 17, token(css, "muted"));
@@ -195,12 +201,16 @@ export default function HubGraph({
             !(around.has(endId(l.source)) && around.has(endId(l.target)))
               ? "transparent"
               : l.cross
-                ? token(css, "claude")
-                : token(css, "muted")
+                ? token(css, "gold")
+                : token(css, "line")
           }
           linkWidth={(l) => (l.cross ? 1.5 : l.trunk ? 2.5 : 1.5)}
           linkCurvature={(l) => (l.cross ? 0.3 : 0.1)}
           linkLineDash={(l) => (l.cross ? [3, 6] : null)}
+          linkDirectionalParticles={(l) => (l.cross && !calm ? 2 : 0)}
+          linkDirectionalParticleSpeed={0.006}
+          linkDirectionalParticleWidth={4}
+          linkDirectionalParticleColor={() => token(css, "gold")}
           onNodeHover={(node) => {
             setHover(node ? node.id : null);
             if (box.current) {
