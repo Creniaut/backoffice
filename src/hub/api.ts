@@ -1,5 +1,5 @@
 import { supabase } from "../lib/supabase";
-import type { HubKind, HubLink, HubNode, TicketStatusRow } from "./graph";
+import type { HubKind, HubLink, HubNode, TicketRow } from "./graph";
 
 export const HUB_MISSING =
   "Les tables de la carte n'existent pas encore : la migration du hub doit être appliquée à la base.";
@@ -17,6 +17,7 @@ interface NodeRow {
   parent_id: string | null;
   kind: HubKind;
   url: string | null;
+  description: string | null;
   project_slug: string | null;
   x: number | null;
   y: number | null;
@@ -34,8 +35,9 @@ export interface HubMap {
 }
 
 export interface HubCounts {
-  tickets: TicketStatusRow[];
+  tickets: TicketRow[];
   closedStatuses: string[];
+  statusLabels: Record<string, string>;
 }
 
 function unwrap<T>({ data, error }: Response<T>): T {
@@ -51,7 +53,7 @@ export async function fetchHubMap(): Promise<HubMap> {
     supabase
       .from("hub_nodes")
       .select(
-        "id, label, parent_id, kind, url, project_slug, x, y, archived_at",
+        "id, label, parent_id, kind, url, description, project_slug, x, y, archived_at",
       )
       .order("created_at"),
     supabase.from("hub_links").select("a_id, b_id"),
@@ -63,6 +65,7 @@ export async function fetchHubMap(): Promise<HubMap> {
       parentId: row.parent_id,
       kind: row.kind,
       url: row.url,
+      description: row.description,
       projectSlug: row.project_slug,
       x: row.x,
       y: row.y,
@@ -77,18 +80,35 @@ export async function fetchHubMap(): Promise<HubMap> {
 
 export async function fetchHubCounts(): Promise<HubCounts> {
   const [tickets, statuses] = await Promise.all([
-    supabase.from("tickets").select("project_slug, status"),
-    supabase.from("statuses").select("key, closed"),
+    supabase
+      .from("tickets")
+      .select("id, title, project_slug, status, hub_node_id")
+      .order("position"),
+    supabase.from("statuses").select("key, label, closed"),
   ]);
+  const statusRows =
+    unwrap<Array<{ key: string; label: string; closed: boolean }>>(statuses) ??
+    [];
   return {
     tickets: (
-      unwrap<Array<{ project_slug: string; status: string }>>(tickets) ?? []
-    ).map((row) => ({ projectSlug: row.project_slug, status: row.status })),
-    closedStatuses: (
-      unwrap<Array<{ key: string; closed: boolean }>>(statuses) ?? []
-    )
-      .filter((s) => s.closed)
-      .map((s) => s.key),
+      unwrap<
+        Array<{
+          id: number;
+          title: string;
+          project_slug: string;
+          status: string;
+          hub_node_id: string | null;
+        }>
+      >(tickets) ?? []
+    ).map((row) => ({
+      id: row.id,
+      title: row.title,
+      projectSlug: row.project_slug,
+      status: row.status,
+      hubNodeId: row.hub_node_id,
+    })),
+    closedStatuses: statusRows.filter((s) => s.closed).map((s) => s.key),
+    statusLabels: Object.fromEntries(statusRows.map((s) => [s.key, s.label])),
   };
 }
 
