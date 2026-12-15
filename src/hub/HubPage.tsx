@@ -33,14 +33,14 @@ function SubjectLink({
   count: TicketCount | undefined;
 }) {
   const action = clickAction(node);
-  const detail =
-    node.kind === "tasks" && node.projectSlug ? ` (${countLabel(count)})` : "";
   if (action?.type === "board") {
     return (
       <Link asChild color="app.ink">
         <RouterLink to={action.to}>
           {node.label}
-          {detail}
+          <Text as="span" color="app.muted" ms="1.5">
+            {countLabel(count)}
+          </Text>
         </RouterLink>
       </Link>
     );
@@ -106,7 +106,7 @@ export function HubPage() {
   }
 
   return (
-    <Flex direction="column" flex="1" minH="0" overflowY="auto">
+    <Flex direction={{ base: "column", lg: "row" }} flex="1" minH="0">
       <Suspense
         fallback={
           <Center flex="1" minH="420px">
@@ -124,11 +124,20 @@ export function HubPage() {
       <Box
         as="nav"
         aria-label="Sujets"
+        flex="none"
+        w={{ base: "auto", lg: "280px" }}
+        maxH={{ base: "40%", lg: "none" }}
+        overflowY="auto"
         px="5"
         py="4"
-        borderTopWidth="1px"
+        fontSize="sm"
+        borderTopWidth={{ base: "1px", lg: "0" }}
+        borderLeftWidth={{ base: "0", lg: "1px" }}
         borderColor="app.line"
       >
+        <Text fontWeight="600" mb="3">
+          Sujets
+        </Text>
         {counts.isError && (
           <Text color="app.muted" mb="2">
             Les compteurs de tickets n'ont pas pu être chargés.
@@ -136,7 +145,12 @@ export function HubPage() {
         )}
         <List.Root variant="plain" gap="1">
           {treeOrder(graph.nodes).map((node) => (
-            <List.Item key={node.id} ps={`${node.depth * 16}px`}>
+            <List.Item
+              key={node.id}
+              ps={`${node.depth * 14}px`}
+              fontWeight={node.depth < 2 ? "600" : "400"}
+              mt={node.depth === 1 ? "2" : "0"}
+            >
               <SubjectLink
                 node={node}
                 count={
