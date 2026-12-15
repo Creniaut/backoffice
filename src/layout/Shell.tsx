@@ -57,7 +57,9 @@ export function Shell({
             color="app.muted"
             _currentPage={{ color: "app.ink", bg: "app.lane" }}
           >
-            <NavLink to="/todo">Tableau</NavLink>
+            <NavLink to="/" end>
+              Carte
+            </NavLink>
           </Link>
           <Link
             asChild
@@ -68,7 +70,7 @@ export function Shell({
             color="app.muted"
             _currentPage={{ color: "app.ink", bg: "app.lane" }}
           >
-            <NavLink to="/hub">Carte</NavLink>
+            <NavLink to="/todo">Tableau</NavLink>
           </Link>
           <Link
             asChild

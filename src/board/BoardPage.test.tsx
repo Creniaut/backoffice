@@ -96,12 +96,6 @@ beforeEach(() => {
 
 afterEach(() => localStorage.clear());
 
-it("/ redirects to /todo", async () => {
-  renderAt("/");
-  await screen.findByRole("heading", { name: "Tableau" });
-  expect(screen.getByTestId("location")).toHaveTextContent("/todo");
-});
-
 it("/todo shows every ticket and « Tous les projets » counts the open ones", async () => {
   renderAt("/todo");
   const all = await chip(/Tous les projets/);
