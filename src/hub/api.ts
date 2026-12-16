@@ -19,8 +19,6 @@ interface NodeRow {
   url: string | null;
   description: string | null;
   project_slug: string | null;
-  x: number | null;
-  y: number | null;
   archived_at: string | null;
 }
 
@@ -53,7 +51,7 @@ export async function fetchHubMap(): Promise<HubMap> {
     supabase
       .from("hub_nodes")
       .select(
-        "id, label, parent_id, kind, url, description, project_slug, x, y, archived_at",
+        "id, label, parent_id, kind, url, description, project_slug, archived_at",
       )
       .order("created_at"),
     supabase.from("hub_links").select("a_id, b_id"),
@@ -67,8 +65,6 @@ export async function fetchHubMap(): Promise<HubMap> {
       url: row.url,
       description: row.description,
       projectSlug: row.project_slug,
-      x: row.x,
-      y: row.y,
       archivedAt: row.archived_at,
     })),
     links: (unwrap<LinkRow[]>(links) ?? []).map((row) => ({
@@ -110,17 +106,4 @@ export async function fetchHubCounts(): Promise<HubCounts> {
     closedStatuses: statusRows.filter((s) => s.closed).map((s) => s.key),
     statusLabels: Object.fromEntries(statusRows.map((s) => [s.key, s.label])),
   };
-}
-
-export async function saveNodePosition(
-  id: string,
-  x: number,
-  y: number,
-): Promise<void> {
-  const rows = unwrap(
-    await supabase.from("hub_nodes").update({ x, y }).eq("id", id).select("id"),
-  );
-  if (!rows || rows.length === 0) {
-    throw new Error("Aucune ligne modifiée : session expirée ou accès refusé.");
-  }
 }

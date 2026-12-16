@@ -8,35 +8,28 @@ import {
   Stack,
   Text,
 } from "@chakra-ui/react";
-import { lazy, Suspense, useCallback, useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import {
-  branchTones,
   buildGraph,
   countLabel,
   countTickets,
   isPending,
+  projectOf,
   subjectTickets,
   treeOrder,
   type GraphNode,
   type TicketCount,
 } from "./graph";
 import { HubDrawer } from "./HubDrawer";
+import { HubMap } from "./HubMap";
 import { useHubCounts, useHubMap } from "./queries";
-
-const HubGraph = lazy(() => import("./HubGraph"));
-
-function toneOf(node: GraphNode, tones: Map<string, string>): string {
-  return node.depth === 0 ? "gold" : (tones.get(node.branch) ?? "muted");
-}
 
 function SubjectButton({
   node,
-  tone,
   count,
   onSelect,
 }: {
   node: GraphNode;
-  tone: string;
   count: TicketCount | undefined;
   onSelect: (id: string) => void;
 }) {
@@ -51,14 +44,13 @@ function SubjectButton({
       justifyContent="flex-start"
       textAlign="start"
       fontWeight={node.depth < 2 ? "600" : "400"}
-      color={isPending(node) ? "hub.muted" : "hub.text"}
-      _hover={{ bg: "hub.edge" }}
+      color={isPending(node) ? "app.muted" : "app.ink"}
+      _hover={{ bg: "app.lane" }}
       onClick={() => onSelect(node.id)}
     >
-      <Box flex="none" w="8px" h="8px" borderRadius="full" bg={`hub.${tone}`} />
       {node.label}
       {node.kind === "tasks" && node.projectSlug && (
-        <Text as="span" color="hub.muted" fontWeight="400">
+        <Text as="span" color="app.muted" fontWeight="400">
           {countLabel(count)}
         </Text>
       )}
@@ -71,6 +63,11 @@ export function HubPage() {
   const counts = useHubCounts();
   const [selected, setSelected] = useState<string | null>(null);
   const close = useCallback(() => setSelected(null), []);
+  // Un second clic sur la boîte ouverte referme son tiroir.
+  const toggle = useCallback(
+    (id: string) => setSelected((current) => (current === id ? null : id)),
+    [],
+  );
 
   const graph = useMemo(
     () => (map.data ? buildGraph(map.data.nodes, map.data.links) : null),
@@ -83,15 +80,11 @@ export function HubPage() {
         : new Map<string, TicketCount>(),
     [counts.data],
   );
-  const tones = useMemo(
-    () => (graph ? branchTones(graph.nodes) : new Map<string, string>()),
-    [graph],
-  );
 
   if (map.isPending) {
     return (
-      <Center flex="1" bg="hub.night">
-        <Spinner color="hub.muted" />
+      <Center flex="1">
+        <Spinner color="app.muted" />
       </Center>
     );
   }
@@ -113,51 +106,36 @@ export function HubPage() {
   const open = graph.nodes.find((node) => node.id === selected) ?? null;
 
   return (
-    <Flex
-      direction={{ base: "column", lg: "row" }}
-      flex="1"
-      minH="0"
-      bg="hub.night"
-      color="hub.text"
-    >
-      <Suspense
-        fallback={
-          <Center flex="1" minH="420px">
-            <Spinner color="hub.muted" />
-          </Center>
-        }
-      >
-        <HubGraph
-          nodes={graph.nodes}
-          links={graph.links}
-          counts={ticketCounts}
-          colors={tones}
-          selected={selected}
-          onSelect={setSelected}
-        />
-      </Suspense>
+    <Flex direction={{ base: "column", lg: "row" }} flex="1" minH="0">
+      <HubMap
+        nodes={graph.nodes}
+        links={graph.links}
+        counts={ticketCounts}
+        selected={selected}
+        onSelect={toggle}
+      />
       <Box
         as="aside"
         aria-label={open ? open.label : "Sujets"}
         flex="none"
-        w={{ base: "auto", lg: "340px" }}
+        w={{ base: "auto", lg: "400px" }}
         maxH={{ base: "45%", lg: "none" }}
         overflowY="auto"
         px="5"
         py="5"
         fontSize="sm"
-        bg="hub.panel"
+        bg="app.card"
         borderTopWidth={{ base: "1px", lg: "0" }}
         borderLeftWidth={{ base: "0", lg: "1px" }}
-        borderColor="hub.edge"
+        borderColor="app.line"
       >
         {open ? (
           <HubDrawer
             node={open}
             nodes={graph.nodes}
-            tone={toneOf(open, tones)}
             tickets={subjectTickets(
               open,
+              projectOf(graph.nodes, open),
               counts.data?.tickets ?? [],
               counts.data?.closedStatuses ?? [],
             )}
@@ -171,7 +149,7 @@ export function HubPage() {
               Sujets
             </Text>
             {counts.isError && (
-              <Text color="hub.muted" mb="2">
+              <Text color="app.muted" mb="2">
                 Les compteurs de tickets n'ont pas pu être chargés.
               </Text>
             )}
@@ -184,7 +162,6 @@ export function HubPage() {
                 >
                   <SubjectButton
                     node={node}
-                    tone={toneOf(node, tones)}
                     count={
                       node.projectSlug
                         ? ticketCounts.get(node.projectSlug)

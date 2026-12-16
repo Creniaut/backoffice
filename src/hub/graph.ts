@@ -8,8 +8,6 @@ export interface HubNode {
   url: string | null;
   description: string | null;
   projectSlug: string | null;
-  x: number | null;
-  y: number | null;
   archivedAt: string | null;
 }
 
@@ -49,8 +47,6 @@ export interface GraphNode {
   url: string | null;
   description: string | null;
   projectSlug: string | null;
-  fx?: number;
-  fy?: number;
 }
 
 export interface GraphLink {
@@ -97,8 +93,6 @@ export function buildGraph(
   };
   const graphNodes = shown.map((node): GraphNode => {
     const chain = lineage(node);
-    const placed =
-      node.x !== null && node.y !== null ? { fx: node.x, fy: node.y } : {};
     return {
       id: node.id,
       label: node.label,
@@ -109,7 +103,6 @@ export function buildGraph(
       url: node.url,
       description: node.description,
       projectSlug: node.projectSlug,
-      ...placed,
     };
   });
   const tree = shown
@@ -124,15 +117,6 @@ export function buildGraph(
     .filter((l) => byId.has(l.aId) && byId.has(l.bId))
     .map((l) => ({ source: l.aId, target: l.bId, cross: true, trunk: false }));
   return { nodes: graphNodes, links: [...tree, ...cross] };
-}
-
-export function neighbours(links: GraphLink[], id: string): Set<string> {
-  const around = new Set([id]);
-  for (const link of links) {
-    if (link.source === id) around.add(link.target);
-    if (link.target === id) around.add(link.source);
-  }
-  return around;
 }
 
 export function countTickets(
@@ -165,25 +149,31 @@ export function drawerAction(nodes: GraphNode[], node: GraphNode): ClickAction {
   const direct = clickAction(node);
   if (direct || node.kind !== "group") return direct;
   if (node.depth === 0) return { type: "board", to: "/todo" };
+  const project = projectOf(nodes, node);
+  return project ? { type: "board", to: `/todo/${project}` } : null;
+}
+
+// Projet du tableau d'un sujet : le sien pour « Tâches », celui de ses tâches pour une activité.
+export function projectOf(nodes: GraphNode[], node: GraphNode): string | null {
+  if (node.kind === "tasks") return node.projectSlug;
+  if (node.kind !== "group" || node.depth === 0) return null;
   const tasks = nodes.find(
     (n) => n.parentId === node.id && n.kind === "tasks" && n.projectSlug,
   );
-  return tasks ? clickAction(tasks) : null;
+  return tasks?.projectSlug ?? null;
 }
 
 export function subjectTickets(
-  node: Pick<GraphNode, "id" | "kind" | "projectSlug">,
+  node: Pick<GraphNode, "id">,
+  project: string | null,
   tickets: TicketRow[],
   closedStatuses: string[],
 ): SubjectTickets {
   const closed = new Set(closedStatuses);
-  const byProject = node.kind === "tasks" && node.projectSlug !== null;
   const mine = tickets.filter(
     (t) =>
       !closed.has(t.status) &&
-      (byProject
-        ? t.projectSlug === node.projectSlug
-        : t.hubNodeId === node.id),
+      (project !== null ? t.projectSlug === project : t.hubNodeId === node.id),
   );
   return {
     open: mine.filter((t) => t.status !== IDEA_STATUS),
@@ -217,18 +207,6 @@ export function countLabel(count: TicketCount | undefined): string {
     : openText;
 }
 
-export const BRANCH_TONES = ["branch1", "branch2", "branch3", "branch4"];
-
-export function branchTones(nodes: GraphNode[]): Map<string, string> {
-  const branches = nodes
-    .filter((node) => node.depth === 1)
-    .map((node) => node.id)
-    .sort();
-  return new Map(
-    branches.map((id, i) => [id, BRANCH_TONES[i % BRANCH_TONES.length]]),
-  );
-}
-
 export function treeOrder(nodes: GraphNode[]): GraphNode[] {
   const children = new Map<string | null, GraphNode[]>();
   for (const node of nodes) {
@@ -246,4 +224,151 @@ export function treeOrder(nodes: GraphNode[]): GraphNode[] {
   };
   visit(null);
   return ordered;
+}
+
+export type MapRole = "root" | "branch" | "leaf";
+
+export interface MapBox {
+  node: GraphNode;
+  role: MapRole;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
+export interface MapPath {
+  key: string;
+  d: string;
+  kind: "trunk" | "leaf" | "cross";
+}
+
+export interface MapLayout {
+  width: number;
+  height: number;
+  boxes: MapBox[];
+  paths: MapPath[];
+}
+
+const LEAF = { w: 156, h: 46 };
+const BRANCH = { w: 184, h: 58 };
+const ROOT = { w: 168, h: 64 };
+const GAP = 10;
+const GROUP_GAP = 26;
+const PAD = 20;
+const LEAF_GUTTER = 40;
+const TRUNK_GUTTER = 48;
+
+function byLabel(a: GraphNode, b: GraphNode): number {
+  return a.label.localeCompare(b.label, "fr");
+}
+
+// Un lien part du bord de la boîte qui regarde l'autre ; deux boîtes de la même colonne se relient par leur bord droit.
+function curve(a: MapBox, b: MapBox): string {
+  const y1 = a.y + a.h / 2;
+  const y2 = b.y + b.h / 2;
+  if (a.x === b.x) {
+    const x1 = a.x + a.w;
+    const x2 = b.x + b.w;
+    const out = Math.max(x1, x2) + LEAF_GUTTER / 2;
+    return `M${x1} ${y1} C${out} ${y1} ${out} ${y2} ${x2} ${y2}`;
+  }
+  const forward = b.x > a.x;
+  const x1 = forward ? a.x + a.w : a.x;
+  const x2 = forward ? b.x : b.x + b.w;
+  const mid = (x1 + x2) / 2;
+  return `M${x1} ${y1} C${mid} ${y1} ${mid} ${y2} ${x2} ${y2}`;
+}
+
+// Carte en colonnes : la racine au centre, les activités de part et d'autre, leurs sujets alignés à l'extérieur.
+// Les positions se calculent à partir des sujets : rien à enregistrer, rien qui bouge d'un chargement à l'autre.
+export function layoutMap(nodes: GraphNode[], links: GraphLink[]): MapLayout {
+  const root = nodes.find((n) => n.depth === 0);
+  if (!root) return { width: 0, height: 0, boxes: [], paths: [] };
+  const branches = nodes
+    .filter((n) => n.id === n.branch && n.id !== root.id)
+    .sort(byLabel);
+  const leavesOf = (branch: GraphNode) =>
+    nodes
+      .filter((n) => n.branch === branch.id && n.id !== branch.id)
+      .sort(
+        (a, b) =>
+          Number(b.kind === "tasks") - Number(a.kind === "tasks") ||
+          byLabel(a, b),
+      );
+  const tall = (branch: GraphNode) =>
+    Math.max(BRANCH.h, leavesOf(branch).length * (LEAF.h + GAP) - GAP);
+  const sideHeight = (side: GraphNode[]) =>
+    side.reduce((sum, b) => sum + tall(b), 0) +
+    Math.max(0, side.length - 1) * GROUP_GAP;
+
+  const right = branches.slice(0, Math.ceil(branches.length / 2));
+  const left = branches.slice(right.length);
+  const inner = Math.max(ROOT.h, sideHeight(left), sideHeight(right));
+  const leftWidth =
+    left.length > 0 ? LEAF.w + LEAF_GUTTER + BRANCH.w + TRUNK_GUTTER : 0;
+  const rightWidth =
+    right.length > 0 ? TRUNK_GUTTER + BRANCH.w + LEAF_GUTTER + LEAF.w : 0;
+  const rootX = PAD + leftWidth;
+
+  const boxes: MapBox[] = [
+    {
+      node: root,
+      role: "root",
+      x: rootX,
+      y: PAD + (inner - ROOT.h) / 2,
+      ...ROOT,
+    },
+  ];
+  const place = (side: GraphNode[], branchX: number, leafX: number) => {
+    let y = PAD + (inner - sideHeight(side)) / 2;
+    for (const branch of side) {
+      const leaves = leavesOf(branch);
+      const height = tall(branch);
+      const column = leaves.length * (LEAF.h + GAP) - GAP;
+      boxes.push({
+        node: branch,
+        role: "branch",
+        x: branchX,
+        y: y + (height - BRANCH.h) / 2,
+        ...BRANCH,
+      });
+      leaves.forEach((leaf, i) =>
+        boxes.push({
+          node: leaf,
+          role: "leaf",
+          x: leafX,
+          y: y + (height - column) / 2 + i * (LEAF.h + GAP),
+          ...LEAF,
+        }),
+      );
+      y += height + GROUP_GAP;
+    }
+  };
+  place(left, PAD + LEAF.w + LEAF_GUTTER, PAD);
+  place(
+    right,
+    rootX + ROOT.w + TRUNK_GUTTER,
+    rootX + ROOT.w + TRUNK_GUTTER + BRANCH.w + LEAF_GUTTER,
+  );
+
+  const byId = new Map(boxes.map((box) => [box.node.id, box]));
+  const paths = links.flatMap((link): MapPath[] => {
+    const a = byId.get(link.source);
+    const b = byId.get(link.target);
+    if (!a || !b) return [];
+    return [
+      {
+        key: `${link.source}>${link.target}`,
+        d: curve(a, b),
+        kind: link.cross ? "cross" : link.trunk ? "trunk" : "leaf",
+      },
+    ];
+  });
+  return {
+    width: rootX + ROOT.w + rightWidth + PAD,
+    height: inner + 2 * PAD,
+    boxes,
+    paths,
+  };
 }
