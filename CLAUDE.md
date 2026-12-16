@@ -37,6 +37,7 @@ Ce repo fait évoluer le code et le schéma du tableau ; les autres projets y li
 - Type, priorité et difficulté à chaque ticket créé, à revoir si le sujet change : `type` (`feature` nouvelle fonctionnalité,
   `improvement` amélioration de l'existant, `bug`, `tech` technique : refacto, dépendances, CI, doc, ou un autre type de `ticket_types`) est obligatoire à la création,
   `priority` (`high`, `medium`, `low`) dit l'urgence, `difficulty` (`easy`, `medium`, `hard`) l'effort.
+- Sous-projet : si le projet en a (`subprojects`), renseigner `subproject_slug` à la création avec le sous-projet existant qui convient, sinon le laisser vide. Ne pas créer de sous-projet sans demande.
 - Avant de créer un ticket, lire les réglages du projet (`project_settings`, aucune ligne = réglages par défaut) :
   un type pris dans `types` (tous si la clé manque), aucun champ dont `fields.<champ>` vaut `false`, aucun état dont `columns.<état>` vaut `hidden`.
 - Ne jamais supprimer un ticket ni changer son responsable. Ne pas toucher à `members`, `projects` ni aux images sans demande.
@@ -52,6 +53,9 @@ where project_slug = 'back-office' and status <> 'done' order by status, priorit
 -- Un ticket parle-t-il déjà du sujet ?
 select id, title, status from tickets
 where project_slug = 'back-office' and (title ilike '%<mot>%' or description ilike '%<mot>%');
+
+-- Sous-projets du projet
+select slug, name from subprojects where project_slug = 'back-office' order by position;
 
 -- Réglages du projet (aucune ligne = réglages par défaut)
 select settings from project_settings where project_slug = 'back-office';

@@ -121,6 +121,7 @@ it("creating inserts at the top of the column and opens the new ticket", async (
   await vi.waitFor(() =>
     expect(createTicket).toHaveBeenCalledWith({
       projectSlug: "notia",
+      subprojectSlug: null,
       title: "Nouveau sujet",
       description: "Détails",
       status: "doing",

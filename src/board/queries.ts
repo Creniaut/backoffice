@@ -15,9 +15,11 @@ import {
   type StatusInput,
   type TypeInput,
   createProject,
+  createSubproject,
   createTicket,
   deleteComment,
   deleteImage,
+  deleteSubproject,
   deleteTicket,
   fetchBoard,
   fetchComments,
@@ -26,13 +28,15 @@ import {
   fetchImages,
   saveProjectSettings,
   updateProject,
+  updateSubproject,
   updateTicket,
   uploadImage,
   type ProjectPatch,
+  type SubprojectPatch,
 } from "./api";
 import { listsOf, type Lists } from "./lists";
 import type { ProjectSettings } from "./settings";
-import type { Board, TicketImage, TicketPatch } from "./types";
+import type { Board, Subproject, TicketImage, TicketPatch } from "./types";
 
 export const boardKey = ["board"] as const;
 export const eventsKey = (id: number) => ["events", id] as const;
@@ -271,6 +275,29 @@ function useBoardWrite<T>(run: (input: T) => Promise<void>, failure: string) {
       }),
     onSettled: () => void queryClient.invalidateQueries({ queryKey: boardKey }),
   });
+}
+
+export function useSubprojectWrites() {
+  return {
+    create: useBoardWrite(
+      (input: Subproject) => createSubproject(input),
+      "Sous-projet non créé",
+    ),
+    update: useBoardWrite(
+      ({
+        subproject,
+        patch,
+      }: {
+        subproject: Subproject;
+        patch: SubprojectPatch;
+      }) => updateSubproject(subproject, patch),
+      "Sous-projet non enregistré",
+    ),
+    remove: useBoardWrite(
+      (subproject: Subproject) => deleteSubproject(subproject),
+      "Sous-projet non supprimé",
+    ),
+  };
 }
 
 export function useListWrites() {

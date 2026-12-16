@@ -24,6 +24,7 @@ import { LevelPicker } from "./LevelPicker";
 import { MemberAvatar } from "./MemberAvatar";
 import { topPosition } from "./position";
 import { activeProjects } from "./projects";
+import { subprojectOfTicket, subprojectsOf } from "./subprojects";
 import { settingsFor, statusChoices, typeChoices } from "./settings";
 import { useDeleteTicket, useUpdateTicket } from "./queries";
 import { TicketHistory } from "./TicketHistory";
@@ -323,6 +324,7 @@ function OpenTicketDrawer({
   const addImages = useAddImages(ticket.id);
   const panel = useRef<HTMLDivElement>(null);
   const project = board.projects.find((p) => p.slug === ticket.projectSlug);
+  const subprojects = subprojectsOf(board, ticket.projectSlug);
   const projectChoices = activeProjects(board.projects);
   if (project && !projectChoices.includes(project))
     projectChoices.push(project);
@@ -394,7 +396,10 @@ function OpenTicketDrawer({
     >
       <Flex align="center" justify="space-between" px="5" pt="3" pb="1">
         <Flex align="center" gap="2">
-          <ProjectTag project={project} />
+          <ProjectTag
+            project={project}
+            subproject={subprojectOfTicket(board, ticket)}
+          />
           <TicketNumber id={ticket.id} />
         </Flex>
         <IconButton
@@ -441,7 +446,8 @@ function OpenTicketDrawer({
               value={ticket.projectSlug}
               onChange={(event) => {
                 const projectSlug = event.target.value;
-                if (projectSlug !== ticket.projectSlug) save({ projectSlug });
+                if (projectSlug !== ticket.projectSlug)
+                  save({ projectSlug, subprojectSlug: null });
               }}
             >
               {projectChoices.map((p) => (
@@ -453,6 +459,29 @@ function OpenTicketDrawer({
             <NativeSelect.Indicator />
           </NativeSelect.Root>
         </Stack>
+
+        {subprojects.length > 0 && (
+          <Stack gap="1.5">
+            <FieldLabel htmlFor="ticket-subproject">Sous-projet</FieldLabel>
+            <NativeSelect.Root size="sm">
+              <NativeSelect.Field
+                id="ticket-subproject"
+                value={ticket.subprojectSlug ?? ""}
+                onChange={(event) =>
+                  save({ subprojectSlug: event.target.value || null })
+                }
+              >
+                <option value="">Aucun</option>
+                {subprojects.map((s) => (
+                  <option key={s.slug} value={s.slug}>
+                    {s.name}
+                  </option>
+                ))}
+              </NativeSelect.Field>
+              <NativeSelect.Indicator />
+            </NativeSelect.Root>
+          </Stack>
+        )}
 
         <Section title="Colonne">
           <StatusPicker

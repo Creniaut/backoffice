@@ -34,6 +34,15 @@ import { fieldOn, settingsFor } from "./settings";
 import { ProjectFilter } from "./ProjectFilter";
 import { ProjectsDialog } from "./ProjectsDialog";
 import { activeProjects, activeTickets, archivedProjects } from "./projects";
+import { SubprojectFilter } from "./SubprojectFilter";
+import { SubprojectsDialog } from "./SubprojectsDialog";
+import {
+  knownSubproject,
+  matchesSubproject,
+  NO_SUBPROJECT,
+  SUBPROJECT_PARAM,
+  subprojectsOf,
+} from "./subprojects";
 import { useBoard } from "./queries";
 import { readSortMode, writeSortMode, type SortMode } from "./sort";
 import { SortMenu } from "./SortMenu";
@@ -50,6 +59,7 @@ export function BoardPage() {
   const navigate = useNavigate();
   const [creating, setCreating] = useState<Status | null>(null);
   const [managing, setManaging] = useState(false);
+  const [managingSubprojects, setManagingSubprojects] = useState(false);
   const [sortMode, setSortMode] = useState<SortMode>(readSortMode);
   const [filters, setFilters] = useState<BoardFilters>(readFilters);
   const [search, setSearch] = useState("");
@@ -65,6 +75,22 @@ export function BoardPage() {
     setSearchParams(
       (params) => {
         params.delete("ticket");
+        return params;
+      },
+      { replace: true },
+    );
+
+  const openTicket = (id: number) =>
+    setSearchParams((params) => {
+      params.set("ticket", String(id));
+      return params;
+    });
+
+  const chooseSubproject = (value: string | null) =>
+    setSearchParams(
+      (params) => {
+        if (value === null) params.delete(SUBPROJECT_PARAM);
+        else params.set(SUBPROJECT_PARAM, value);
         return params;
       },
       { replace: true },
@@ -138,10 +164,18 @@ export function BoardPage() {
   }
 
   const inProject = ticketsForProject(shownTickets, viewSlug);
+  const viewProject = data.projects.find((p) => p.slug === viewSlug);
+  const subprojects = subprojectsOf(data, viewSlug);
+  const subproject = knownSubproject(
+    searchParams.get(SUBPROJECT_PARAM),
+    subprojects,
+  );
   const settingsList = viewSlug
     ? [settingsFor(data, viewSlug)]
     : shownProjects.map((p) => settingsFor(data, p.slug));
-  const searched = inProject.filter((t) => matchesSearch(t, search));
+  const searched = inProject.filter(
+    (t) => matchesSubproject(t, subproject) && matchesSearch(t, search),
+  );
   const applied: BoardFilters = {
     ...filters,
     types: fieldOn(settingsList, "type") ? filters.types : [],
@@ -251,6 +285,15 @@ export function BoardPage() {
           </Box>
         </Button>
       </Flex>
+      {viewProject && (
+        <SubprojectFilter
+          subprojects={subprojects}
+          tickets={inProject}
+          current={subproject}
+          onChange={chooseSubproject}
+          onManage={() => setManagingSubprojects(true)}
+        />
+      )}
       <Flex flex="1" minH="0">
         <BoardColumns
           board={data}
@@ -259,11 +302,18 @@ export function BoardPage() {
           selectedId={ticket?.id ?? null}
           sortMode={sortMode}
           filtered={filtered}
-          onOpen={(id) => setSearchParams({ ticket: String(id) })}
+          onOpen={openTicket}
           onAdd={setCreating}
         />
         <TicketDrawer ticket={ticket} board={data} onClose={closeTicket} />
       </Flex>
+      {managingSubprojects && viewProject && (
+        <SubprojectsDialog
+          board={data}
+          project={viewProject}
+          onClose={() => setManagingSubprojects(false)}
+        />
+      )}
       {managing && (
         <ProjectsDialog
           board={data}
@@ -279,10 +329,11 @@ export function BoardPage() {
           board={data}
           status={creating}
           projectSlug={viewSlug}
+          subprojectSlug={subproject === NO_SUBPROJECT ? null : subproject}
           onClose={() => setCreating(null)}
           onCreated={(id) => {
             setCreating(null);
-            setSearchParams({ ticket: String(id) });
+            openTicket(id);
           }}
         />
       )}

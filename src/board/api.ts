@@ -8,6 +8,7 @@ import {
   type Lists,
   type TypeDef,
 } from "./lists";
+import { SUBPROJECT_EXISTS } from "./subprojects";
 import { parseSettings, type ProjectSettings } from "./settings";
 import type {
   Board,
@@ -16,6 +17,7 @@ import type {
   Priority,
   Project,
   Status,
+  Subproject,
   Ticket,
   TicketComment,
   TicketEvent,
@@ -48,9 +50,18 @@ export interface ProjectPatch {
   archivedAt?: string | null;
 }
 
+interface SubprojectRow {
+  project_slug: string;
+  slug: string;
+  name: string;
+  color: string;
+  position: number;
+}
+
 interface TicketRow {
   id: number;
   project_slug: string;
+  subproject_slug?: string | null;
   title: string;
   description: string;
   status: Status;
@@ -98,6 +109,7 @@ function toTicket(row: TicketRow): Ticket {
   return {
     id: row.id,
     projectSlug: row.project_slug,
+    subprojectSlug: row.subproject_slug ?? null,
     title: row.title,
     description: row.description,
     status: row.status,
@@ -118,6 +130,7 @@ function toTicket(row: TicketRow): Ticket {
 function toRow(patch: TicketPatch): Record<string, unknown> {
   const columns: Record<keyof TicketPatch, string> = {
     projectSlug: "project_slug",
+    subprojectSlug: "subproject_slug",
     title: "title",
     description: "description",
     status: "status",
@@ -137,27 +150,42 @@ function toRow(patch: TicketPatch): Record<string, unknown> {
 }
 
 export async function fetchBoard(): Promise<Board> {
-  const [projects, members, tickets, settings, statuses, types, levels] =
-    await Promise.all([
-      supabase
-        .from("projects")
-        .select("slug, name, color, archived_at")
-        .order("name"),
-      supabase.from("members").select("email, name, initials").order("name"),
-      supabase.from("tickets").select(TICKET_COLUMNS).order("position"),
-      supabase.from("project_settings").select("project_slug, settings"),
-      supabase
-        .from("statuses")
-        .select("key, label, color, position, closed, builtin")
-        .order("position"),
-      supabase
-        .from("ticket_types")
-        .select("key, label, icon, position")
-        .order("position"),
-      supabase.from("level_labels").select("kind, key, label"),
-    ]);
+  const [
+    projects,
+    members,
+    tickets,
+    settings,
+    statuses,
+    types,
+    levels,
+    subprojects,
+  ] = await Promise.all([
+    supabase
+      .from("projects")
+      .select("slug, name, color, archived_at")
+      .order("name"),
+    supabase.from("members").select("email, name, initials").order("name"),
+    supabase.from("tickets").select(TICKET_COLUMNS).order("position"),
+    supabase.from("project_settings").select("project_slug, settings"),
+    supabase
+      .from("statuses")
+      .select("key, label, color, position, closed, builtin")
+      .order("position"),
+    supabase
+      .from("ticket_types")
+      .select("key, label, icon, position")
+      .order("position"),
+    supabase.from("level_labels").select("kind, key, label"),
+    supabase
+      .from("subprojects")
+      .select("project_slug, slug, name, color, position")
+      .order("position"),
+  ]);
   return {
     projects: (unwrap<ProjectRow[]>(projects) ?? []).map(toProject),
+    subprojects: (unwrap<SubprojectRow[]>(subprojects) ?? []).map(
+      ({ project_slug, ...rest }) => ({ projectSlug: project_slug, ...rest }),
+    ),
     members: unwrap<Member[]>(members) ?? [],
     tickets: (unwrap<TicketRow[]>(tickets) ?? []).map(toTicket),
     settings: Object.fromEntries(
@@ -350,6 +378,49 @@ export async function updateProject(
   );
 }
 
+export type SubprojectPatch = Partial<Pick<Subproject, "name" | "color">>;
+
+export async function createSubproject(input: Subproject): Promise<void> {
+  const { projectSlug, ...rest } = input;
+  const { error } = await supabase
+    .from("subprojects")
+    .insert({ project_slug: projectSlug, ...rest });
+  if (error?.code === UNIQUE_VIOLATION) throw new Error(SUBPROJECT_EXISTS);
+  if (error) throw new Error(error.message);
+}
+
+export async function updateSubproject(
+  { projectSlug, slug }: Subproject,
+  patch: SubprojectPatch,
+): Promise<void> {
+  ensureRows(
+    unwrap(
+      await supabase
+        .from("subprojects")
+        .update(patch)
+        .eq("project_slug", projectSlug)
+        .eq("slug", slug)
+        .select("slug"),
+    ),
+  );
+}
+
+export async function deleteSubproject({
+  projectSlug,
+  slug,
+}: Subproject): Promise<void> {
+  ensureRows(
+    unwrap(
+      await supabase
+        .from("subprojects")
+        .delete()
+        .eq("project_slug", projectSlug)
+        .eq("slug", slug)
+        .select("slug"),
+    ),
+  );
+}
+
 export async function fetchIsMember(email: string): Promise<boolean> {
   const row = unwrap(
     await supabase
@@ -363,6 +434,7 @@ export async function fetchIsMember(email: string): Promise<boolean> {
 
 export async function createTicket(input: {
   projectSlug: string;
+  subprojectSlug?: string | null;
   title: string;
   description: string;
   status: Status;
@@ -377,6 +449,7 @@ export async function createTicket(input: {
       .from("tickets")
       .insert({
         project_slug: input.projectSlug,
+        subproject_slug: input.subprojectSlug ?? null,
         title: input.title,
         description: input.description,
         status: input.status,

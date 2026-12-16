@@ -30,6 +30,7 @@ Vite + React 19 + TypeScript strict, Chakra UI v3, TanStack Query, React Router,
 - Migrations dans `supabase/migrations/`, appliquées par la CI à chaque push sur `main` (voir « Mise en ligne ») ; à la main si besoin : `npx supabase db push --db-url "$DATABASE_URL"`. Pas de `supabase login` : son jeton couvre tout le compte.
 - Accès réservé aux e-mails de la table `members`. Ajouter un membre : `insert into members (email, name, initials) values (…);`.
 - Projets : bouton **Projets** au bout des onglets, pour créer (nom, couleur), renommer, archiver et restaurer. Le slug est tiré du nom à la création puis figé : il sert dans l'adresse `/todo/<slug>` et dans le `CLAUDE.md` des repos branchés. Pas de suppression. Un projet archivé (`projects.archived_at`) disparaît des onglets, de « Tous les projets » et de « Nouveau ticket » ; la base refuse d'y créer ou d'y déplacer un ticket, connecteur compris. En secours : `insert into projects (slug, name, color) values ('mon-projet', 'Mon projet', 'oklch(0.6 0.12 300)');`.
+- Sous-projets (`subprojects`, un seul niveau) : ligne de filtres sous les onglets quand un projet est ouvert, bouton **Gérer les sous-projets** pour créer, renommer, recolorer ou supprimer. Un ticket a au plus un sous-projet (`tickets.subproject_slug`), toujours du même projet : la base refuse le reste, et changer un ticket de projet vide son sous-projet. Supprimer un sous-projet garde ses tickets. Filtre partageable : `/todo/<projet>?sous-projet=<slug>`.
 - `tickets.priority` (`high`, `medium`, `low`) et `tickets.difficulty` (`easy`, `medium`, `hard`) sont facultatives. Le tri du tableau (« Manuel », « Priorité » ou « Difficulté »), mémorisé dans le navigateur, range les colonnes par priorité puis difficulté, ou par difficulté puis priorité ; « Fait » garde les plus récents en tête. Les menus « Priorité » et « Difficulté » de la barre d'outils filtrent les cartes (cases à cocher, « Sans priorité » et « Sans difficulté » compris), eux aussi mémorisés dans le navigateur ; aucune case cochée = pas de filtre.
 - Carte (`hub_nodes`, `hub_links`) : pas d'écran d'édition, un sujet s'ajoute ou se modifie en base. `position` range un sujet parmi ceux du même parent (le plus petit en premier, puis ordre alphabétique) et s'écrit aussi en glissant une boîte sur la carte, à la souris ; les deux premières activités vont à droite de la racine, les suivantes à gauche. Les sujets d'une activité forment la colonne qui la suit ; un sous-sujet se place une colonne plus loin vers l'extérieur, à côté de son parent. `kpi` et `kpi_label` affichent un chiffre clé sous le nom du sujet (« 5,2 k » et « vues ») : rien ne le recalcule, il se met à jour en base.
 - L'historique (`ticket_events`) et `tickets.last_actor` sont écrits par des triggers : e-mail du membre connecté, ou `claude` pour une requête sans session (connecteur MCP).
@@ -85,6 +86,7 @@ Slug de ce projet : `<slug>`. Tableau : https://todo.notias.fr/todo/<slug> (repo
 - Type, priorité et difficulté à chaque ticket créé, à revoir si le sujet change : `type` (`feature` nouvelle fonctionnalité,
   `improvement` amélioration de l'existant, `bug`, `tech` technique : refacto, dépendances, CI, doc, ou un autre type de `ticket_types`) est obligatoire à la création,
   `priority` (`high`, `medium`, `low`) dit l'urgence, `difficulty` (`easy`, `medium`, `hard`) l'effort.
+- Sous-projet : si le projet en a (`subprojects`), renseigner `subproject_slug` à la création avec le sous-projet existant qui convient, sinon le laisser vide. Ne pas créer de sous-projet sans demande.
 - Avant de créer un ticket, lire les réglages du projet (`project_settings`, aucune ligne = réglages par défaut) :
   un type pris dans `types` (tous si la clé manque), aucun champ dont `fields.<champ>` vaut `false`, aucun état dont `columns.<état>` vaut `hidden`.
 - Ne jamais supprimer un ticket ni changer son responsable. Ne pas toucher à `members`, `projects` ni aux images sans demande.
@@ -114,6 +116,9 @@ where project_slug = '<slug>' and status <> 'done' order by status, priority nul
 -- Un ticket parle-t-il déjà du sujet ?
 select id, title, status from tickets
 where project_slug = '<slug>' and (title ilike '%<mot>%' or description ilike '%<mot>%');
+
+-- Sous-projets du projet
+select slug, name from subprojects where project_slug = '<slug>' order by position;
 
 -- Réglages du projet (aucune ligne = réglages par défaut)
 select settings from project_settings where project_slug = '<slug>';
