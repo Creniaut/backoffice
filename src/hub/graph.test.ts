@@ -1,5 +1,4 @@
 import {
-  branchTones,
   buildGraph,
   clickAction,
   countLabel,
@@ -8,7 +7,8 @@ import {
   lineageLabels,
   subjectTickets,
   isPending,
-  neighbours,
+  layoutMap,
+  projectOf,
   treeOrder,
   type HubNode,
   type TicketRow,
@@ -22,8 +22,6 @@ function node(partial: Partial<HubNode> & Pick<HubNode, "id">): HubNode {
     url: null,
     description: null,
     projectSlug: null,
-    x: null,
-    y: null,
     archivedAt: null,
     ...partial,
   };
@@ -43,8 +41,6 @@ const rows: HubNode[] = [
     parentId: "notias",
     kind: "tool",
     url: "https://analytics.notias.fr",
-    x: 10,
-    y: -4,
   }),
   node({ id: "legal", parentId: "notias", kind: "document" }),
   node({ id: "old", parentId: "notias", archivedAt: "2026-12-01" }),
@@ -77,13 +73,6 @@ describe("buildGraph", () => {
     ]);
   });
 
-  it("fixes a subject at its saved position", () => {
-    const analytics = graph.nodes.find((n) => n.id === "analytics");
-    const tasks = graph.nodes.find((n) => n.id === "tasks");
-    expect(analytics).toMatchObject({ fx: 10, fy: -4 });
-    expect(tasks).not.toHaveProperty("fx");
-  });
-
   it("computes depth and branch", () => {
     const tasks = graph.nodes.find((n) => n.id === "tasks");
     expect(tasks).toMatchObject({ depth: 2, branch: "notias" });
@@ -99,20 +88,67 @@ describe("buildGraph", () => {
       "tasks",
     ]);
   });
+});
 
-  it("finds the neighbours of a subject", () => {
-    expect([...neighbours(graph.links, "analytics")].sort()).toEqual([
-      "analytics",
-      "notias",
-      "tasks",
-    ]);
+describe("layoutMap", () => {
+  const wide = buildGraph(
+    [
+      ...rows,
+      node({ id: "kids", parentId: "sas" }),
+      node({ id: "book", parentId: "kids", kind: "document" }),
+      node({ id: "societe", parentId: "sas" }),
+    ],
+    [{ aId: "book", bId: "analytics" }],
+  );
+  const map = layoutMap(wide.nodes, wide.links);
+  const box = (id: string) => {
+    const found = map.boxes.find((b) => b.node.id === id);
+    if (!found) throw new Error(id);
+    return found;
+  };
+
+  it("gives every subject one box inside the map, none over another", () => {
+    expect(map.boxes.map((b) => b.node.id).sort()).toEqual(
+      wide.nodes.map((n) => n.id).sort(),
+    );
+    map.boxes.forEach((a, i) => {
+      expect(a.x).toBeGreaterThanOrEqual(0);
+      expect(a.y).toBeGreaterThanOrEqual(0);
+      expect(a.x + a.w).toBeLessThanOrEqual(map.width);
+      expect(a.y + a.h).toBeLessThanOrEqual(map.height);
+      for (const b of map.boxes.slice(i + 1)) {
+        const apart =
+          a.x + a.w <= b.x ||
+          b.x + b.w <= a.x ||
+          a.y + a.h <= b.y ||
+          b.y + b.h <= a.y;
+        expect(apart, `${a.node.id} / ${b.node.id}`).toBe(true);
+      }
+    });
   });
 
-  it("gives each branch its own tone, in a stable order", () => {
-    const tones = branchTones(graph.nodes);
-    const branches = graph.nodes.filter((n) => n.depth === 1).map((n) => n.id);
-    expect([...tones.keys()]).toEqual([...branches].sort());
-    expect(new Set(tones.values()).size).toBe(branches.length);
+  it("puts the root between its activities and aligns the subjects of a side", () => {
+    expect(box("kids").x).toBeGreaterThan(box("sas").x);
+    expect(box("societe").x).toBeLessThan(box("sas").x);
+    expect(box("tasks").x).toBe(box("analytics").x);
+    expect(box("tasks").y).toBeLessThan(box("analytics").y);
+  });
+
+  it("draws one path per link", () => {
+    expect(map.paths.map((p) => p.kind).sort()).toEqual(
+      wide.links
+        .map((l) => (l.cross ? "cross" : l.trunk ? "trunk" : "leaf"))
+        .sort(),
+    );
+  });
+
+  it("stays empty without subjects", () => {
+    expect(layoutMap([], [])).toEqual({
+      width: 0,
+      height: 0,
+      boxes: [],
+      paths: [],
+    });
   });
 });
 
@@ -201,13 +237,24 @@ describe("drawer", () => {
   const ids = (list: TicketRow[]) => list.map((ticket) => ticket.id);
 
   it("lists a tasks subject's tickets by project, ideas apart, closed ones out", () => {
-    const mine = subjectTickets(find("tasks"), tickets, ["done"]);
+    const project = projectOf(graph.nodes, find("tasks"));
+    const mine = subjectTickets(find("tasks"), project, tickets, ["done"]);
     expect(ids(mine.open)).toEqual([1]);
     expect(ids(mine.ideas)).toEqual([2]);
   });
 
+  it("gives an activity the tickets of its tasks, and no project to the rest", () => {
+    const project = projectOf(graph.nodes, find("notias"));
+    expect(project).toBe("notia");
+    expect(
+      ids(subjectTickets(find("notias"), project, tickets, ["done"]).open),
+    ).toEqual([1]);
+    expect(projectOf(graph.nodes, find("sas"))).toBeNull();
+    expect(projectOf(graph.nodes, find("analytics"))).toBeNull();
+  });
+
   it("lists another subject's tickets by attachment, whatever the project", () => {
-    const mine = subjectTickets(find("analytics"), tickets, ["done"]);
+    const mine = subjectTickets(find("analytics"), null, tickets, ["done"]);
     expect(ids(mine.open)).toEqual([4]);
     expect(ids(mine.ideas)).toEqual([2]);
   });

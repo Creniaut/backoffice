@@ -22,17 +22,16 @@ const MAX_TICKETS = 6;
 
 function Figure({ value, label }: { value: number; label: string }) {
   return (
-    <Box flex="1" px="3" py="2.5" borderRadius="md" bg="hub.night">
+    <Box flex="1" px="3" py="2.5" borderRadius="md" bg="app.lane">
       <Text
         fontFamily="heading"
         fontSize="2xl"
         fontWeight="700"
         lineHeight="1.1"
-        color="hub.gold"
       >
         {value}
       </Text>
-      <Text fontSize="xs" color="hub.muted">
+      <Text fontSize="xs" color="app.muted">
         {label}
       </Text>
     </Box>
@@ -42,7 +41,6 @@ function Figure({ value, label }: { value: number; label: string }) {
 export function HubDrawer({
   node,
   nodes,
-  tone,
   tickets,
   statusLabels,
   onSelect,
@@ -50,7 +48,6 @@ export function HubDrawer({
 }: {
   node: GraphNode;
   nodes: GraphNode[];
-  tone: string;
   tickets: SubjectTickets;
   statusLabels: Record<string, string>;
   onSelect: (id: string) => void;
@@ -61,6 +58,7 @@ export function HubDrawer({
   const path = lineageLabels(nodes, node);
   const children = nodes.filter((n) => n.parentId === node.id);
   const isTasks = node.kind === "tasks";
+  const isGroup = node.kind === "group";
   const shown = tickets.open.slice(0, MAX_TICKETS);
   const hidden = tickets.open.length - shown.length;
 
@@ -79,17 +77,9 @@ export function HubDrawer({
   return (
     <Stack ref={panel} tabIndex={-1} gap="5" outline="none">
       <Flex align="flex-start" gap="3">
-        <Box
-          mt="2"
-          flex="none"
-          w="12px"
-          h="12px"
-          borderRadius="full"
-          bg={`hub.${tone}`}
-        />
         <Box flex="1" minW="0">
           {path.length > 0 && (
-            <Text fontSize="xs" color="hub.muted">
+            <Text fontSize="xs" color="app.muted">
               {path.join(" › ")}
             </Text>
           )}
@@ -101,15 +91,15 @@ export function HubDrawer({
           aria-label="Fermer"
           size="sm"
           variant="ghost"
-          color="hub.muted"
-          _hover={{ bg: "hub.edge", color: "hub.text" }}
+          color="app.muted"
+          _hover={{ bg: "app.lane", color: "app.ink" }}
           onClick={onClose}
         >
           <LuX aria-hidden="true" />
         </IconButton>
       </Flex>
 
-      {node.description && <Text color="hub.muted">{node.description}</Text>}
+      {node.description && <Text color="app.muted">{node.description}</Text>}
 
       {(isTasks || tickets.open.length + tickets.ideas.length > 0) && (
         <Flex gap="2">
@@ -126,13 +116,15 @@ export function HubDrawer({
         </Flex>
       )}
 
-      {node.kind !== "group" && (
+      {(!isGroup || shown.length > 0) && (
         <Box>
           <Text fontSize="xs" fontWeight="600" mb="2">
-            {isTasks ? "En haut de la pile" : "Tickets rattachés à ce sujet"}
+            {isTasks || isGroup
+              ? "En haut de la pile"
+              : "Tickets rattachés à ce sujet"}
           </Text>
           {shown.length === 0 ? (
-            <Text fontSize="sm" color="hub.muted">
+            <Text fontSize="sm" color="app.muted">
               {isTasks ? "Aucun ticket ouvert." : "Aucun ticket rattaché."}
             </Text>
           ) : (
@@ -146,9 +138,12 @@ export function HubDrawer({
                     py="2"
                     borderRadius="md"
                     borderWidth="1px"
-                    borderColor="hub.edge"
-                    color="hub.text"
-                    _hover={{ borderColor: "hub.gold", textDecoration: "none" }}
+                    borderColor="app.line"
+                    color="app.ink"
+                    _hover={{
+                      borderColor: "app.accent",
+                      textDecoration: "none",
+                    }}
                   >
                     <RouterLink
                       to={`/todo/${ticket.projectSlug}?ticket=${ticket.id}`}
@@ -160,7 +155,7 @@ export function HubDrawer({
                         as="span"
                         display="block"
                         fontSize="xs"
-                        color="hub.muted"
+                        color="app.muted"
                       >
                         {statusLabels[ticket.status] ?? ticket.status}
                       </Text>
@@ -171,7 +166,7 @@ export function HubDrawer({
             </Stack>
           )}
           {hidden > 0 && (
-            <Text mt="2" fontSize="xs" color="hub.muted">
+            <Text mt="2" fontSize="xs" color="app.muted">
               {`et ${hidden} autre${hidden > 1 ? "s" : ""}`}
             </Text>
           )}
@@ -189,9 +184,9 @@ export function HubDrawer({
                 key={child.id}
                 size="xs"
                 variant="outline"
-                color="hub.text"
-                borderColor="hub.edge"
-                _hover={{ bg: "hub.edge" }}
+                color="app.ink"
+                borderColor="app.line"
+                _hover={{ bg: "app.lane" }}
                 onClick={() => onSelect(child.id)}
               >
                 {child.label}
@@ -204,10 +199,10 @@ export function HubDrawer({
       {action?.type === "board" && (
         <Button
           asChild
-          bg="hub.gold"
-          color="hub.night"
+          bg="app.accent"
+          color="app.accentFg"
           fontWeight="600"
-          _hover={{ bg: "hub.text" }}
+          _hover={{ filter: "brightness(1.1)" }}
         >
           <RouterLink to={action.to}>Ouvrir le tableau</RouterLink>
         </Button>
@@ -215,10 +210,10 @@ export function HubDrawer({
       {action?.type === "external" && (
         <Button
           asChild
-          bg="hub.gold"
-          color="hub.night"
+          bg="app.accent"
+          color="app.accentFg"
           fontWeight="600"
-          _hover={{ bg: "hub.text" }}
+          _hover={{ filter: "brightness(1.1)" }}
         >
           <a href={action.url} target="_blank" rel="noopener">
             {`Ouvrir ${node.label}`}
@@ -227,7 +222,7 @@ export function HubDrawer({
         </Button>
       )}
       {!action && (
-        <Text fontSize="sm" color="hub.muted">
+        <Text fontSize="sm" color="app.muted">
           Pas encore de lien pour ce sujet.
         </Text>
       )}
