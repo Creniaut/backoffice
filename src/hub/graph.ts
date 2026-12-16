@@ -8,6 +8,9 @@ export interface HubNode {
   url: string | null;
   description: string | null;
   projectSlug: string | null;
+  kpi: string | null;
+  kpiLabel: string | null;
+  position: number;
   archivedAt: string | null;
 }
 
@@ -47,6 +50,9 @@ export interface GraphNode {
   url: string | null;
   description: string | null;
   projectSlug: string | null;
+  kpi: string | null;
+  kpiLabel: string | null;
+  position: number;
 }
 
 export interface GraphLink {
@@ -103,6 +109,9 @@ export function buildGraph(
       url: node.url,
       description: node.description,
       projectSlug: node.projectSlug,
+      kpi: node.kpi,
+      kpiLabel: node.kpiLabel,
+      position: node.position,
     };
   });
   const tree = shown
@@ -214,9 +223,7 @@ export function treeOrder(nodes: GraphNode[]): GraphNode[] {
   }
   const ordered: GraphNode[] = [];
   const visit = (parentId: string | null) => {
-    const list = [...(children.get(parentId) ?? [])].sort((a, b) =>
-      a.label.localeCompare(b.label, "fr"),
-    );
+    const list = [...(children.get(parentId) ?? [])].sort(byOrder);
     for (const node of list) {
       ordered.push(node);
       visit(node.id);
@@ -263,6 +270,18 @@ function byLabel(a: GraphNode, b: GraphNode): number {
   return a.label.localeCompare(b.label, "fr");
 }
 
+// Parmi les sujets d'un même parent : `position` d'abord (le plus petit en premier), puis l'ordre alphabétique.
+function byOrder(a: GraphNode, b: GraphNode): number {
+  return a.position - b.position || byLabel(a, b);
+}
+
+// Chiffre clé d'un sujet, écrit en base : « 5,2 k vues ».
+export function kpiText(
+  node: Pick<GraphNode, "kpi" | "kpiLabel">,
+): string | null {
+  return node.kpi ? `${node.kpi} ${node.kpiLabel ?? ""}`.trim() : null;
+}
+
 // Un lien part du bord de la boîte qui regarde l'autre ; deux boîtes de la même colonne se relient par leur bord droit.
 function curve(a: MapBox, b: MapBox): string {
   const y1 = a.y + a.h / 2;
@@ -287,12 +306,13 @@ export function layoutMap(nodes: GraphNode[], links: GraphLink[]): MapLayout {
   if (!root) return { width: 0, height: 0, boxes: [], paths: [] };
   const branches = nodes
     .filter((n) => n.id === n.branch && n.id !== root.id)
-    .sort(byLabel);
+    .sort(byOrder);
   const leavesOf = (branch: GraphNode) =>
     nodes
       .filter((n) => n.branch === branch.id && n.id !== branch.id)
       .sort(
         (a, b) =>
+          a.position - b.position ||
           Number(b.kind === "tasks") - Number(a.kind === "tasks") ||
           byLabel(a, b),
       );

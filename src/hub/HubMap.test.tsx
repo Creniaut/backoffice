@@ -12,6 +12,9 @@ function node(partial: Partial<HubNode> & Pick<HubNode, "id">): HubNode {
     url: null,
     description: null,
     projectSlug: null,
+    kpi: null,
+    kpiLabel: null,
+    position: 0,
     archivedAt: null,
     ...partial,
   };
@@ -21,6 +24,14 @@ const graph = buildGraph(
   [
     node({ id: "sas" }),
     node({ id: "notias", parentId: "sas" }),
+    node({
+      id: "shorts",
+      label: "Vidéos",
+      parentId: "notias",
+      kind: "document",
+      kpi: "5,2 k",
+      kpiLabel: "vues",
+    }),
     node({
       id: "tasks",
       label: "Tâches",
@@ -51,6 +62,9 @@ it("shows each subject as a button, with its open tickets, and reports the click
     name: "Tâches, 4 ouvertes · 1 idée",
   });
   expect(tasks).toHaveAttribute("aria-pressed", "false");
+  expect(
+    screen.getByRole("button", { name: "Vidéos, 5,2 k vues" }),
+  ).toHaveTextContent("5,2 k vues");
   await userEvent.click(tasks);
   expect(onSelect).toHaveBeenCalledWith("tasks");
 });

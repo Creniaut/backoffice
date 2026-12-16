@@ -22,6 +22,9 @@ function node(partial: Partial<HubNode> & Pick<HubNode, "id">): HubNode {
     url: null,
     description: null,
     projectSlug: null,
+    kpi: null,
+    kpiLabel: null,
+    position: 0,
     archivedAt: null,
     ...partial,
   };
@@ -132,6 +135,31 @@ describe("layoutMap", () => {
     expect(box("societe").x).toBeLessThan(box("sas").x);
     expect(box("tasks").x).toBe(box("analytics").x);
     expect(box("tasks").y).toBeLessThan(box("analytics").y);
+  });
+
+  it("ranks activities and subjects by position before their label", () => {
+    const ranked = buildGraph(
+      [
+        node({ id: "sas" }),
+        node({ id: "alpha", parentId: "sas" }),
+        node({ id: "zeta", parentId: "sas", position: -1 }),
+        node({ id: "tasks", parentId: "zeta", kind: "tasks" }),
+        node({ id: "code", parentId: "zeta", kind: "tool", position: -1 }),
+      ],
+      [],
+    );
+    const placed = layoutMap(ranked.nodes, ranked.links).boxes;
+    const at = (id: string) => placed.find((b) => b.node.id === id)!;
+    expect(at("zeta").x).toBeGreaterThan(at("sas").x);
+    expect(at("alpha").x).toBeLessThan(at("sas").x);
+    expect(at("code").y).toBeLessThan(at("tasks").y);
+    expect(treeOrder(ranked.nodes).map((n) => n.id)).toEqual([
+      "sas",
+      "zeta",
+      "code",
+      "tasks",
+      "alpha",
+    ]);
   });
 
   it("draws one path per link", () => {

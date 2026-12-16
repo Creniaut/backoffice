@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import {
   countLabel,
   isPending,
+  kpiText,
   layoutMap,
   type GraphLink,
   type GraphNode,
@@ -112,14 +113,15 @@ export function HubMap({
             node.kind === "tasks" && node.projectSlug
               ? counts.get(node.projectSlug)
               : undefined;
+          const kpi = kpiText(node);
           return (
             <chakra.button
               key={node.id}
               type="button"
               aria-pressed={on}
-              aria-label={
-                count ? `${node.label}, ${countLabel(count)}` : node.label
-              }
+              aria-label={[node.label, count && countLabel(count), kpi]
+                .filter(Boolean)
+                .join(", ")}
               position="absolute"
               display="flex"
               alignItems="center"
@@ -152,9 +154,26 @@ export function HubMap({
               style={{ left: x, top: y, width: w, height: h }}
               onClick={() => onSelect(node.id)}
             >
-              <Text as="span" overflow="hidden" textOverflow="ellipsis">
-                {node.label}
-              </Text>
+              <chakra.span
+                display="flex"
+                flexDirection="column"
+                minW="0"
+                lineHeight="1.2"
+              >
+                <Text as="span" overflow="hidden" textOverflow="ellipsis">
+                  {node.label}
+                </Text>
+                {kpi && (
+                  <Text
+                    as="span"
+                    fontSize="12px"
+                    fontWeight="600"
+                    color={on ? "inherit" : "app.accent"}
+                  >
+                    {kpi}
+                  </Text>
+                )}
+              </chakra.span>
               {count && (
                 <Text
                   as="span"
