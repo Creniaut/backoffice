@@ -6,6 +6,7 @@ import {
   drawerAction,
   lineageLabels,
   subjectTickets,
+  dropOrder,
   isPending,
   layoutMap,
   projectOf,
@@ -22,6 +23,9 @@ function node(partial: Partial<HubNode> & Pick<HubNode, "id">): HubNode {
     url: null,
     description: null,
     projectSlug: null,
+    kpi: null,
+    kpiLabel: null,
+    position: 0,
     archivedAt: null,
     ...partial,
   };
@@ -132,6 +136,70 @@ describe("layoutMap", () => {
     expect(box("societe").x).toBeLessThan(box("sas").x);
     expect(box("tasks").x).toBe(box("analytics").x);
     expect(box("tasks").y).toBeLessThan(box("analytics").y);
+  });
+
+  it("ranks activities and subjects by position before their label", () => {
+    const ranked = buildGraph(
+      [
+        node({ id: "sas" }),
+        node({ id: "alpha", parentId: "sas" }),
+        node({ id: "zeta", parentId: "sas", position: -1 }),
+        node({ id: "tasks", parentId: "zeta", kind: "tasks" }),
+        node({ id: "code", parentId: "zeta", kind: "tool", position: -1 }),
+      ],
+      [],
+    );
+    const placed = layoutMap(ranked.nodes, ranked.links).boxes;
+    const at = (id: string) => placed.find((b) => b.node.id === id)!;
+    expect(at("zeta").x).toBeGreaterThan(at("sas").x);
+    expect(at("alpha").x).toBeLessThan(at("sas").x);
+    expect(at("code").y).toBeLessThan(at("tasks").y);
+    expect(treeOrder(ranked.nodes).map((n) => n.id)).toEqual([
+      "sas",
+      "zeta",
+      "code",
+      "tasks",
+      "alpha",
+    ]);
+  });
+
+  it("ranks a dropped subject among those of its activity", () => {
+    const tasks = box("tasks");
+    const below = box("legal").y + box("legal").h;
+    expect(dropOrder(map, "tasks", tasks.x, tasks.y + 1)).toEqual([
+      "tasks",
+      "analytics",
+      "legal",
+    ]);
+    expect(dropOrder(map, "tasks", tasks.x, below)).toEqual([
+      "analytics",
+      "legal",
+      "tasks",
+    ]);
+    expect(dropOrder(map, "sas", 0, 0)).toBeNull();
+  });
+
+  it("gives a dropped activity a place on the side it is dropped", () => {
+    const right = map.boxes
+      .filter((b) => b.role === "branch" && b.x > box("sas").x)
+      .sort((a, b) => a.y - b.y)
+      .map((b) => b.node.id);
+    expect(right).toEqual(["kids", "notias"]);
+    expect(dropOrder(map, "societe", map.width, 0)).toEqual([
+      "societe",
+      "kids",
+      "notias",
+    ]);
+    expect(dropOrder(map, "kids", 0, map.height)).toEqual([
+      "notias",
+      "societe",
+      "kids",
+    ]);
+    expect(dropOrder(map, "kids", map.width, 0)).toEqual([
+      "kids",
+      "notias",
+      "societe",
+    ]);
   });
 
   it("draws one path per link", () => {

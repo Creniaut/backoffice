@@ -8,6 +8,9 @@ export interface HubNode {
   url: string | null;
   description: string | null;
   projectSlug: string | null;
+  kpi: string | null;
+  kpiLabel: string | null;
+  position: number;
   archivedAt: string | null;
 }
 
@@ -47,6 +50,9 @@ export interface GraphNode {
   url: string | null;
   description: string | null;
   projectSlug: string | null;
+  kpi: string | null;
+  kpiLabel: string | null;
+  position: number;
 }
 
 export interface GraphLink {
@@ -103,6 +109,9 @@ export function buildGraph(
       url: node.url,
       description: node.description,
       projectSlug: node.projectSlug,
+      kpi: node.kpi,
+      kpiLabel: node.kpiLabel,
+      position: node.position,
     };
   });
   const tree = shown
@@ -214,9 +223,7 @@ export function treeOrder(nodes: GraphNode[]): GraphNode[] {
   }
   const ordered: GraphNode[] = [];
   const visit = (parentId: string | null) => {
-    const list = [...(children.get(parentId) ?? [])].sort((a, b) =>
-      a.label.localeCompare(b.label, "fr"),
-    );
+    const list = [...(children.get(parentId) ?? [])].sort(byOrder);
     for (const node of list) {
       ordered.push(node);
       visit(node.id);
@@ -263,6 +270,18 @@ function byLabel(a: GraphNode, b: GraphNode): number {
   return a.label.localeCompare(b.label, "fr");
 }
 
+// Parmi les sujets d'un même parent : `position` d'abord (le plus petit en premier), puis l'ordre alphabétique.
+function byOrder(a: GraphNode, b: GraphNode): number {
+  return a.position - b.position || byLabel(a, b);
+}
+
+// Chiffre clé d'un sujet, écrit en base : « 5,2 k vues ».
+export function kpiText(
+  node: Pick<GraphNode, "kpi" | "kpiLabel">,
+): string | null {
+  return node.kpi ? `${node.kpi} ${node.kpiLabel ?? ""}`.trim() : null;
+}
+
 // Un lien part du bord de la boîte qui regarde l'autre ; deux boîtes de la même colonne se relient par leur bord droit.
 function curve(a: MapBox, b: MapBox): string {
   const y1 = a.y + a.h / 2;
@@ -287,12 +306,13 @@ export function layoutMap(nodes: GraphNode[], links: GraphLink[]): MapLayout {
   if (!root) return { width: 0, height: 0, boxes: [], paths: [] };
   const branches = nodes
     .filter((n) => n.id === n.branch && n.id !== root.id)
-    .sort(byLabel);
+    .sort(byOrder);
   const leavesOf = (branch: GraphNode) =>
     nodes
       .filter((n) => n.branch === branch.id && n.id !== branch.id)
       .sort(
         (a, b) =>
+          a.position - b.position ||
           Number(b.kind === "tasks") - Number(a.kind === "tasks") ||
           byLabel(a, b),
       );
@@ -371,4 +391,46 @@ export function layoutMap(nodes: GraphNode[], links: GraphLink[]): MapLayout {
     boxes,
     paths,
   };
+}
+
+// Ordre des boîtes de même rang quand `id` est lâchée, son centre au point (x, y) de la carte `base` :
+// un sujet se range parmi ceux de son activité, une activité prend une place à gauche ou à droite de la racine.
+// Renvoie les identifiants dans leur nouvel ordre (à écrire dans `position`), ou null si la boîte ne se déplace pas.
+export function dropOrder(
+  base: MapLayout,
+  id: string,
+  x: number,
+  y: number,
+): string[] | null {
+  const held = base.boxes.find((box) => box.node.id === id);
+  const root = base.boxes.find((box) => box.role === "root");
+  if (!held || !root || held.role === "root") return null;
+  const above = (box: MapBox) => box.y + box.h / 2 < y;
+  const insert = (others: MapBox[], at: number) => {
+    const ids = others.map((box) => box.node.id);
+    ids.splice(at, 0, id);
+    return ids;
+  };
+  const byY = (a: MapBox, b: MapBox) => a.y - b.y;
+  if (held.role === "leaf") {
+    const others = base.boxes
+      .filter(
+        (box) =>
+          box.role === "leaf" &&
+          box.node.branch === held.node.branch &&
+          box !== held,
+      )
+      .sort(byY);
+    return insert(others, others.filter(above).length);
+  }
+  const branches = base.boxes.filter((box) => box.role === "branch");
+  const rightCount = Math.ceil(branches.length / 2);
+  const others = branches.filter((box) => box !== held);
+  const right = others.filter((box) => box.x > root.x).sort(byY);
+  const left = others.filter((box) => box.x < root.x).sort(byY);
+  const at =
+    x >= root.x + root.w / 2
+      ? Math.min(right.filter(above).length, rightCount - 1)
+      : Math.min(rightCount + left.filter(above).length, others.length);
+  return insert([...right, ...left], at);
 }

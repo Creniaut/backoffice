@@ -20,7 +20,7 @@ import {
 
 const MAX_TICKETS = 6;
 
-function Figure({ value, label }: { value: number; label: string }) {
+function Figure({ value, label }: { value: number | string; label: string }) {
   return (
     <Box flex="1" px="3" py="2.5" borderRadius="md" bg="app.lane">
       <Text
@@ -100,6 +100,12 @@ export function HubDrawer({
       </Flex>
 
       {node.description && <Text color="app.muted">{node.description}</Text>}
+
+      {node.kpi && (
+        <Flex gap="2">
+          <Figure value={node.kpi} label={node.kpiLabel ?? ""} />
+        </Flex>
+      )}
 
       {(isTasks || tickets.open.length + tickets.ideas.length > 0) && (
         <Flex gap="2">

@@ -19,6 +19,9 @@ interface NodeRow {
   url: string | null;
   description: string | null;
   project_slug: string | null;
+  kpi: string | null;
+  kpi_label: string | null;
+  position: number;
   archived_at: string | null;
 }
 
@@ -51,7 +54,7 @@ export async function fetchHubMap(): Promise<HubMap> {
     supabase
       .from("hub_nodes")
       .select(
-        "id, label, parent_id, kind, url, description, project_slug, archived_at",
+        "id, label, parent_id, kind, url, description, project_slug, kpi, kpi_label, position, archived_at",
       )
       .order("created_at"),
     supabase.from("hub_links").select("a_id, b_id"),
@@ -65,6 +68,9 @@ export async function fetchHubMap(): Promise<HubMap> {
       url: row.url,
       description: row.description,
       projectSlug: row.project_slug,
+      kpi: row.kpi,
+      kpiLabel: row.kpi_label,
+      position: row.position,
       archivedAt: row.archived_at,
     })),
     links: (unwrap<LinkRow[]>(links) ?? []).map((row) => ({
@@ -72,6 +78,23 @@ export async function fetchHubMap(): Promise<HubMap> {
       bId: row.b_id,
     })),
   };
+}
+
+// Écrit l'ordre des sujets d'un même rang : le premier de la liste reçoit la position 0.
+export async function saveNodeOrder(ids: string[]): Promise<void> {
+  const results = await Promise.all(
+    ids.map((id, position) =>
+      supabase.from("hub_nodes").update({ position }).eq("id", id).select("id"),
+    ),
+  );
+  for (const result of results) {
+    const rows = unwrap<Array<{ id: string }>>(result);
+    if (!rows || rows.length === 0) {
+      throw new Error(
+        "Aucune ligne modifiée : session expirée ou accès refusé.",
+      );
+    }
+  }
 }
 
 export async function fetchHubCounts(): Promise<HubCounts> {
