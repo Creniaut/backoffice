@@ -22,6 +22,7 @@ const TABLES = [
   "statuses",
   "ticket_types",
   "level_labels",
+  "subprojects",
 ];
 const BUCKET_OBJECTS =
   "select count(*)::int as n from storage.objects where bucket_id = 'ticket-images'";
@@ -112,6 +113,9 @@ async function run() {
   );
   await client.query(
     "insert into level_labels (kind, key, label) values ('priority', 'high', 'Haute') on conflict (kind, key) do nothing",
+  );
+  await client.query(
+    "insert into subprojects (project_slug, slug, name, color) values ('notia', 'check-db-sous', 'Check', 'oklch(0.55 0.14 145)')",
   );
   const claudeComment = await one(
     "insert into ticket_comments (ticket_id, body) values ($1, 'check-db') returning id, author",
@@ -462,8 +466,66 @@ async function run() {
   }
   ok("type and project changes are logged");
 
+  await checkSubprojects(memberEmail);
   await checkLists(memberEmail);
   await checkUserFeedback();
+}
+
+async function checkSubprojects(memberEmail) {
+  await as(INTRUDER);
+  await mustFail(
+    "intruder adds a subproject",
+    "insert into subprojects (project_slug, slug, name, color) values ('notia', 'intrus', 'I', 'x')",
+  );
+  await as(memberEmail);
+  const ticket = await one(
+    "insert into tickets (project_slug, subproject_slug, title, type) values ('notia', 'check-db-sous', 'check-db sous-projet', 'tech') returning id",
+  );
+  const current = async () =>
+    (
+      await one("select subproject_slug as s from tickets where id = $1", [
+        ticket.id,
+      ])
+    ).s;
+  await mustFail(
+    "subproject of another project",
+    "insert into tickets (project_slug, subproject_slug, title, type) values ('back-office', 'check-db-sous', 'x', 'tech')",
+    [],
+    "23503",
+  );
+  await mustFail(
+    "member changes a subproject slug",
+    "update subprojects set slug = 'autre' where slug = 'check-db-sous'",
+  );
+  await client.query(
+    "update tickets set project_slug = 'back-office' where id = $1",
+    [ticket.id],
+  );
+  assert(
+    (await current()) === null,
+    "changer de projet garde l'ancien sous-projet",
+  );
+  await client.query(
+    "update tickets set project_slug = 'notia', subproject_slug = 'check-db-sous' where id = $1",
+    [ticket.id],
+  );
+  assert(
+    (await current()) === "check-db-sous",
+    "projet et sous-projet ne se changent pas ensemble",
+  );
+  const removed = await client.query(
+    "delete from subprojects where project_slug = 'notia' and slug = 'check-db-sous'",
+  );
+  assert(removed.rowCount === 1, "un membre ne supprime pas un sous-projet");
+  const kept = await one(
+    "select project_slug as p, subproject_slug as s from tickets where id = $1",
+    [ticket.id],
+  );
+  assert(
+    kept?.p === "notia" && kept.s === null,
+    `ticket après suppression du sous-projet : ${JSON.stringify(kept)}`,
+  );
+  ok("subprojects stay inside their project, and deleting one keeps tickets");
 }
 
 async function checkLists(memberEmail) {

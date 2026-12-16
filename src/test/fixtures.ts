@@ -31,6 +31,7 @@ export function makeTicket(
   return {
     id,
     projectSlug,
+    subprojectSlug: null,
     title,
     description: "",
     status,

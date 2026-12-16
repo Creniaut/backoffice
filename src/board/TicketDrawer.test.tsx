@@ -368,6 +368,7 @@ it("choosing another project moves the ticket there", async () => {
   await vi.waitFor(() =>
     expect(updateTicket).toHaveBeenCalledWith(3, {
       projectSlug: "back-office",
+      subprojectSlug: null,
     }),
   );
 });

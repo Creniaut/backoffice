@@ -11,6 +11,7 @@ import {
 import { useState, type ReactNode } from "react";
 import { topPosition } from "./position";
 import { activeProjects } from "./projects";
+import { subprojectsOf } from "./subprojects";
 import {
   settingsFor,
   statusChoices,
@@ -52,12 +53,14 @@ export function NewTicketDialog({
   board,
   status: initialStatus,
   projectSlug,
+  subprojectSlug = null,
   onClose,
   onCreated,
 }: {
   board: Board;
   status: Status;
   projectSlug: string | null;
+  subprojectSlug?: string | null;
   onClose: () => void;
   onCreated: (id: number) => void;
 }) {
@@ -65,6 +68,8 @@ export function NewTicketDialog({
   const lists = useLists();
   const [title, setTitle] = useState("");
   const [project, setProject] = useState(projectSlug ?? "");
+  const [subproject, setSubproject] = useState(subprojectSlug ?? "");
+  const subprojects = subprojectsOf(board, project);
   const [status, setStatus] = useState<Status>(initialStatus);
   const [assignee, setAssignee] = useState("");
   const [description, setDescription] = useState("");
@@ -82,6 +87,7 @@ export function NewTicketDialog({
     create.mutate(
       {
         projectSlug: project,
+        subprojectSlug: subproject || null,
         title: title.trim(),
         description,
         status,
@@ -130,7 +136,10 @@ export function NewTicketDialog({
                       <NativeSelect.Field
                         id="new-ticket-project"
                         value={project}
-                        onChange={(event) => setProject(event.target.value)}
+                        onChange={(event) => {
+                          setProject(event.target.value);
+                          setSubproject("");
+                        }}
                       >
                         <option value="">Choisir un projet</option>
                         {activeProjects(board.projects).map((p) => (
@@ -142,6 +151,27 @@ export function NewTicketDialog({
                       <NativeSelect.Indicator />
                     </NativeSelect.Root>
                   </Field>
+                  {subprojects.length > 0 && (
+                    <Field id="new-ticket-subproject" label="Sous-projet">
+                      <NativeSelect.Root>
+                        <NativeSelect.Field
+                          id="new-ticket-subproject"
+                          value={subproject}
+                          onChange={(event) =>
+                            setSubproject(event.target.value)
+                          }
+                        >
+                          <option value="">Aucun</option>
+                          {subprojects.map((s) => (
+                            <option key={s.slug} value={s.slug}>
+                              {s.name}
+                            </option>
+                          ))}
+                        </NativeSelect.Field>
+                        <NativeSelect.Indicator />
+                      </NativeSelect.Root>
+                    </Field>
+                  )}
                   {settings.fields.type && (
                     <Field id="new-ticket-type" label="Type">
                       <NativeSelect.Root>

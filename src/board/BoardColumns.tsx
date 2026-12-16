@@ -31,6 +31,7 @@ import { settingsFor, visibleColumns, type ProjectSettings } from "./settings";
 import { segmentGridStyle } from "./menuStyle";
 import { resolveDrop, resolveSortedDrop } from "./position";
 import { sortLane, type SortMode } from "./sort";
+import { subprojectOfTicket } from "./subprojects";
 import { cardStyle } from "./cardStyle";
 import { CardContent, TicketCard } from "./TicketCard";
 import { closedStatuses, type Column } from "./lists";
@@ -143,6 +144,7 @@ function Lane({
             key={ticket.id}
             ticket={ticket}
             project={board.projects.find((p) => p.slug === ticket.projectSlug)}
+            subproject={subprojectOfTicket(board, ticket)}
             assignee={
               board.members.find((m) => m.email === ticket.assigneeEmail) ??
               null
@@ -360,6 +362,7 @@ export function BoardColumns({
                   board.members.find((m) => m.email === active.assigneeEmail) ??
                   null
                 }
+                subproject={subprojectOfTicket(board, active)}
                 settings={settingsFor(board, active.projectSlug)}
               />
             </Box>

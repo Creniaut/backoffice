@@ -22,9 +22,18 @@ export interface Project {
   archivedAt: string | null;
 }
 
+export interface Subproject {
+  projectSlug: string;
+  slug: string;
+  name: string;
+  color: string;
+  position: number;
+}
+
 export interface Ticket {
   id: number;
   projectSlug: string;
+  subprojectSlug: string | null;
   title: string;
   description: string;
   status: Status;
@@ -62,6 +71,7 @@ export interface TicketImage {
 
 export interface Board {
   projects: Project[];
+  subprojects?: Subproject[];
   members: Member[];
   tickets: Ticket[];
   settings?: Record<string, ProjectSettings>;
@@ -72,6 +82,7 @@ export type TicketPatch = Partial<
   Pick<
     Ticket,
     | "projectSlug"
+    | "subprojectSlug"
     | "title"
     | "description"
     | "status"

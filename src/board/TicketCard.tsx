@@ -14,6 +14,7 @@ import {
   type Member,
   type Priority,
   type Project,
+  type Subproject,
   type Ticket,
   type TicketType,
 } from "./types";
@@ -110,11 +111,22 @@ export function DifficultyTag({ difficulty }: { difficulty: Difficulty }) {
 interface CardProps {
   ticket: Ticket;
   project: Project | undefined;
+  subproject?: Subproject;
   assignee: Member | null;
   settings?: ProjectSettings;
 }
 
-export function ProjectTag({ project }: { project: Project | undefined }) {
+export function ProjectTag({
+  project,
+  subproject,
+  short = false,
+}: {
+  project: Project | undefined;
+  subproject?: Subproject;
+  short?: boolean;
+}) {
+  const name = project?.name ?? "Sans projet";
+  const path = subproject ? `${name} › ${subproject.name}` : name;
   return (
     <Flex
       align="center"
@@ -122,6 +134,8 @@ export function ProjectTag({ project }: { project: Project | undefined }) {
       fontSize="12px"
       color="app.muted"
       fontWeight="500"
+      minW="0"
+      title={path}
     >
       <Box
         aria-hidden="true"
@@ -129,9 +143,11 @@ export function ProjectTag({ project }: { project: Project | undefined }) {
         h="7px"
         borderRadius="2px"
         flex="none"
-        style={{ background: project?.color ?? "gray" }}
+        style={{ background: subproject?.color ?? project?.color ?? "gray" }}
       />
-      {project?.name ?? "Sans projet"}
+      <Text as="span" truncate>
+        {short && subproject ? subproject.name : path}
+      </Text>
     </Flex>
   );
 }
@@ -154,6 +170,7 @@ export function TicketNumber({ id }: { id: number }) {
 export function CardContent({
   ticket,
   project,
+  subproject,
   assignee,
   settings = DEFAULT_SETTINGS,
 }: CardProps) {
@@ -166,8 +183,8 @@ export function CardContent({
   return (
     <>
       <Flex align="center" justify="space-between" gap="2">
-        <Flex align="center" gap="2.5" minW="0">
-          <ProjectTag project={project} />
+        <Flex align="center" wrap="wrap" columnGap="2.5" rowGap="0.5" minW="0">
+          <ProjectTag project={project} subproject={subproject} short />
           {ticket.type && shows("type") && <TypeTag type={ticket.type} />}
         </Flex>
         <TicketNumber id={ticket.id} />
