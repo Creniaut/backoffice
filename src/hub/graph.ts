@@ -392,3 +392,45 @@ export function layoutMap(nodes: GraphNode[], links: GraphLink[]): MapLayout {
     paths,
   };
 }
+
+// Ordre des boîtes de même rang quand `id` est lâchée, son centre au point (x, y) de la carte `base` :
+// un sujet se range parmi ceux de son activité, une activité prend une place à gauche ou à droite de la racine.
+// Renvoie les identifiants dans leur nouvel ordre (à écrire dans `position`), ou null si la boîte ne se déplace pas.
+export function dropOrder(
+  base: MapLayout,
+  id: string,
+  x: number,
+  y: number,
+): string[] | null {
+  const held = base.boxes.find((box) => box.node.id === id);
+  const root = base.boxes.find((box) => box.role === "root");
+  if (!held || !root || held.role === "root") return null;
+  const above = (box: MapBox) => box.y + box.h / 2 < y;
+  const insert = (others: MapBox[], at: number) => {
+    const ids = others.map((box) => box.node.id);
+    ids.splice(at, 0, id);
+    return ids;
+  };
+  const byY = (a: MapBox, b: MapBox) => a.y - b.y;
+  if (held.role === "leaf") {
+    const others = base.boxes
+      .filter(
+        (box) =>
+          box.role === "leaf" &&
+          box.node.branch === held.node.branch &&
+          box !== held,
+      )
+      .sort(byY);
+    return insert(others, others.filter(above).length);
+  }
+  const branches = base.boxes.filter((box) => box.role === "branch");
+  const rightCount = Math.ceil(branches.length / 2);
+  const others = branches.filter((box) => box !== held);
+  const right = others.filter((box) => box.x > root.x).sort(byY);
+  const left = others.filter((box) => box.x < root.x).sort(byY);
+  const at =
+    x >= root.x + root.w / 2
+      ? Math.min(right.filter(above).length, rightCount - 1)
+      : Math.min(rightCount + left.filter(above).length, others.length);
+  return insert([...right, ...left], at);
+}

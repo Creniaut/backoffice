@@ -80,6 +80,23 @@ export async function fetchHubMap(): Promise<HubMap> {
   };
 }
 
+// Écrit l'ordre des sujets d'un même rang : le premier de la liste reçoit la position 0.
+export async function saveNodeOrder(ids: string[]): Promise<void> {
+  const results = await Promise.all(
+    ids.map((id, position) =>
+      supabase.from("hub_nodes").update({ position }).eq("id", id).select("id"),
+    ),
+  );
+  for (const result of results) {
+    const rows = unwrap<Array<{ id: string }>>(result);
+    if (!rows || rows.length === 0) {
+      throw new Error(
+        "Aucune ligne modifiée : session expirée ou accès refusé.",
+      );
+    }
+  }
+}
+
 export async function fetchHubCounts(): Promise<HubCounts> {
   const [tickets, statuses] = await Promise.all([
     supabase

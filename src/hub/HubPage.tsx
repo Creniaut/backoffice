@@ -22,7 +22,7 @@ import {
 } from "./graph";
 import { HubDrawer } from "./HubDrawer";
 import { HubMap } from "./HubMap";
-import { useHubCounts, useHubMap } from "./queries";
+import { useHubCounts, useHubMap, useReorderNodes } from "./queries";
 
 function SubjectButton({
   node,
@@ -61,6 +61,7 @@ function SubjectButton({
 export function HubPage() {
   const map = useHubMap();
   const counts = useHubCounts();
+  const reorder = useReorderNodes();
   const [selected, setSelected] = useState<string | null>(null);
   const close = useCallback(() => setSelected(null), []);
   // Un second clic sur la boîte ouverte referme son tiroir.
@@ -113,6 +114,7 @@ export function HubPage() {
         counts={ticketCounts}
         selected={selected}
         onSelect={toggle}
+        onReorder={reorder}
       />
       <Box
         as="aside"

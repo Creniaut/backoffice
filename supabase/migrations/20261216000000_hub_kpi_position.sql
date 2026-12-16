@@ -5,6 +5,9 @@ alter table public.hub_nodes
   add column position integer not null default 0,
   add constraint hub_nodes_kpi_pair check ((kpi is null) = (kpi_label is null));
 
+-- Un membre range les boîtes en les glissant sur la carte.
+grant update (position) on public.hub_nodes to authenticated;
+
 -- Bloc « Réseaux sociaux », ajouté à la main en production le 16/12/2026 : repris ici pour qu'une base neuve l'ait aussi.
 insert into public.hub_nodes (id, label, parent_id, kind, url, description) values
   ('reseaux', 'Réseaux sociaux', 'notias-sas', 'group', null,

@@ -6,6 +6,7 @@ import {
   drawerAction,
   lineageLabels,
   subjectTickets,
+  dropOrder,
   isPending,
   layoutMap,
   projectOf,
@@ -159,6 +160,45 @@ describe("layoutMap", () => {
       "code",
       "tasks",
       "alpha",
+    ]);
+  });
+
+  it("ranks a dropped subject among those of its activity", () => {
+    const tasks = box("tasks");
+    const below = box("legal").y + box("legal").h;
+    expect(dropOrder(map, "tasks", tasks.x, tasks.y + 1)).toEqual([
+      "tasks",
+      "analytics",
+      "legal",
+    ]);
+    expect(dropOrder(map, "tasks", tasks.x, below)).toEqual([
+      "analytics",
+      "legal",
+      "tasks",
+    ]);
+    expect(dropOrder(map, "sas", 0, 0)).toBeNull();
+  });
+
+  it("gives a dropped activity a place on the side it is dropped", () => {
+    const right = map.boxes
+      .filter((b) => b.role === "branch" && b.x > box("sas").x)
+      .sort((a, b) => a.y - b.y)
+      .map((b) => b.node.id);
+    expect(right).toEqual(["kids", "notias"]);
+    expect(dropOrder(map, "societe", map.width, 0)).toEqual([
+      "societe",
+      "kids",
+      "notias",
+    ]);
+    expect(dropOrder(map, "kids", 0, map.height)).toEqual([
+      "notias",
+      "societe",
+      "kids",
+    ]);
+    expect(dropOrder(map, "kids", map.width, 0)).toEqual([
+      "kids",
+      "notias",
+      "societe",
     ]);
   });
 
