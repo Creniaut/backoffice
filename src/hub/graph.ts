@@ -299,7 +299,8 @@ function curve(a: MapBox, b: MapBox): string {
   return `M${x1} ${y1} C${mid} ${y1} ${mid} ${y2} ${x2} ${y2}`;
 }
 
-// Carte en colonnes : la racine au centre, les activités de part et d'autre, leurs sujets alignés à l'extérieur.
+// Carte en colonnes : la racine au centre, les activités de part et d'autre, leurs sujets alignés à l'extérieur,
+// chaque niveau plus profond dans une colonne de plus vers l'extérieur, à côté de son parent.
 // Les positions se calculent à partir des sujets : rien à enregistrer, rien qui bouge d'un chargement à l'autre.
 export function layoutMap(nodes: GraphNode[], links: GraphLink[]): MapLayout {
   const root = nodes.find((n) => n.depth === 0);
@@ -307,28 +308,43 @@ export function layoutMap(nodes: GraphNode[], links: GraphLink[]): MapLayout {
   const branches = nodes
     .filter((n) => n.id === n.branch && n.id !== root.id)
     .sort(byOrder);
-  const leavesOf = (branch: GraphNode) =>
+  const childrenOf = (parent: GraphNode) =>
     nodes
-      .filter((n) => n.branch === branch.id && n.id !== branch.id)
+      .filter((n) => n.parentId === parent.id && n.depth === parent.depth + 1)
       .sort(
         (a, b) =>
           a.position - b.position ||
           Number(b.kind === "tasks") - Number(a.kind === "tasks") ||
           byLabel(a, b),
       );
-  const tall = (branch: GraphNode) =>
-    Math.max(BRANCH.h, leavesOf(branch).length * (LEAF.h + GAP) - GAP);
+  const stack = (list: GraphNode[]): number =>
+    list.reduce((sum, n) => sum + tall(n, LEAF.h) + GAP, -GAP);
+  const tall = (node: GraphNode, own: number) =>
+    Math.max(own, stack(childrenOf(node)));
   const sideHeight = (side: GraphNode[]) =>
-    side.reduce((sum, b) => sum + tall(b), 0) +
+    side.reduce((sum, b) => sum + tall(b, BRANCH.h), 0) +
     Math.max(0, side.length - 1) * GROUP_GAP;
+  const STEP = LEAF.w + LEAF_GUTTER;
+  const extra = (side: GraphNode[]) =>
+    STEP *
+    Math.max(
+      0,
+      ...nodes
+        .filter((n) => side.some((b) => b.id === n.branch))
+        .map((n) => n.depth - 2),
+    );
 
   const right = branches.slice(0, Math.ceil(branches.length / 2));
   const left = branches.slice(right.length);
   const inner = Math.max(ROOT.h, sideHeight(left), sideHeight(right));
   const leftWidth =
-    left.length > 0 ? LEAF.w + LEAF_GUTTER + BRANCH.w + TRUNK_GUTTER : 0;
+    left.length > 0
+      ? extra(left) + LEAF.w + LEAF_GUTTER + BRANCH.w + TRUNK_GUTTER
+      : 0;
   const rightWidth =
-    right.length > 0 ? TRUNK_GUTTER + BRANCH.w + LEAF_GUTTER + LEAF.w : 0;
+    right.length > 0
+      ? TRUNK_GUTTER + BRANCH.w + LEAF_GUTTER + LEAF.w + extra(right)
+      : 0;
   const rootX = PAD + leftWidth;
 
   const boxes: MapBox[] = [
@@ -340,12 +356,37 @@ export function layoutMap(nodes: GraphNode[], links: GraphLink[]): MapLayout {
       ...ROOT,
     },
   ];
-  const place = (side: GraphNode[], branchX: number, leafX: number) => {
+  const placeChildren = (
+    parent: GraphNode,
+    height: number,
+    top: number,
+    x: number,
+    step: number,
+  ) => {
+    const children = childrenOf(parent);
+    let y = top + (height - stack(children)) / 2;
+    for (const child of children) {
+      const span = tall(child, LEAF.h);
+      boxes.push({
+        node: child,
+        role: "leaf",
+        x,
+        y: y + (span - LEAF.h) / 2,
+        ...LEAF,
+      });
+      placeChildren(child, span, y, x + step, step);
+      y += span + GAP;
+    }
+  };
+  const place = (
+    side: GraphNode[],
+    branchX: number,
+    leafX: number,
+    step: number,
+  ) => {
     let y = PAD + (inner - sideHeight(side)) / 2;
     for (const branch of side) {
-      const leaves = leavesOf(branch);
-      const height = tall(branch);
-      const column = leaves.length * (LEAF.h + GAP) - GAP;
+      const height = tall(branch, BRANCH.h);
       boxes.push({
         node: branch,
         role: "branch",
@@ -353,23 +394,21 @@ export function layoutMap(nodes: GraphNode[], links: GraphLink[]): MapLayout {
         y: y + (height - BRANCH.h) / 2,
         ...BRANCH,
       });
-      leaves.forEach((leaf, i) =>
-        boxes.push({
-          node: leaf,
-          role: "leaf",
-          x: leafX,
-          y: y + (height - column) / 2 + i * (LEAF.h + GAP),
-          ...LEAF,
-        }),
-      );
+      placeChildren(branch, height, y, leafX, step);
       y += height + GROUP_GAP;
     }
   };
-  place(left, PAD + LEAF.w + LEAF_GUTTER, PAD);
+  place(
+    left,
+    PAD + extra(left) + LEAF.w + LEAF_GUTTER,
+    PAD + extra(left),
+    -STEP,
+  );
   place(
     right,
     rootX + ROOT.w + TRUNK_GUTTER,
     rootX + ROOT.w + TRUNK_GUTTER + BRANCH.w + LEAF_GUTTER,
+    STEP,
   );
 
   const byId = new Map(boxes.map((box) => [box.node.id, box]));
@@ -394,7 +433,7 @@ export function layoutMap(nodes: GraphNode[], links: GraphLink[]): MapLayout {
 }
 
 // Ordre des boîtes de même rang quand `id` est lâchée, son centre au point (x, y) de la carte `base` :
-// un sujet se range parmi ceux de son activité, une activité prend une place à gauche ou à droite de la racine.
+// un sujet se range parmi ceux de son parent, une activité prend une place à gauche ou à droite de la racine.
 // Renvoie les identifiants dans leur nouvel ordre (à écrire dans `position`), ou null si la boîte ne se déplace pas.
 export function dropOrder(
   base: MapLayout,
@@ -417,7 +456,7 @@ export function dropOrder(
       .filter(
         (box) =>
           box.role === "leaf" &&
-          box.node.branch === held.node.branch &&
+          box.node.parentId === held.node.parentId &&
           box !== held,
       )
       .sort(byY);

@@ -210,6 +210,86 @@ describe("layoutMap", () => {
     );
   });
 
+  it("puts deeper subjects one column further out, beside their parent", () => {
+    const flatRows = [
+      node({ id: "sas" }),
+      node({ id: "kids", parentId: "sas", position: -1 }),
+      node({ id: "drive", parentId: "kids", kind: "document" }),
+      node({ id: "gen", parentId: "kids", kind: "tool", position: 1 }),
+      node({ id: "societe", parentId: "sas" }),
+      node({ id: "juridique", parentId: "societe", kind: "document" }),
+    ];
+    const deepRows = [
+      ...flatRows,
+      node({ id: "pilotage", parentId: "drive", kind: "document" }),
+      node({ id: "production", parentId: "drive", position: 1 }),
+      node({ id: "images", parentId: "production", kind: "document" }),
+      node({ id: "kdp", parentId: "drive", position: 2 }),
+      node({ id: "a-publier", parentId: "kdp", kind: "document" }),
+      node({ id: "publie", parentId: "kdp", position: 1 }),
+      node({ id: "statuts", parentId: "juridique", kind: "document" }),
+    ];
+    const flat = buildGraph(flatRows, []);
+    const deep = buildGraph(deepRows, []);
+    const placed = layoutMap(deep.nodes, deep.links);
+    const at = (id: string) => placed.boxes.find((b) => b.node.id === id)!;
+    const middle = (id: string) => at(id).y + at(id).h / 2;
+    const step = at("pilotage").x - at("drive").x;
+
+    expect(placed.boxes).toHaveLength(deep.nodes.length);
+    placed.boxes.forEach((a, i) => {
+      expect(a.x).toBeGreaterThanOrEqual(0);
+      expect(a.x + a.w).toBeLessThanOrEqual(placed.width);
+      expect(a.y + a.h).toBeLessThanOrEqual(placed.height);
+      for (const b of placed.boxes.slice(i + 1)) {
+        const apart =
+          a.x + a.w <= b.x ||
+          b.x + b.w <= a.x ||
+          a.y + a.h <= b.y ||
+          b.y + b.h <= a.y;
+        expect(apart, `${a.node.id} / ${b.node.id}`).toBe(true);
+      }
+    });
+
+    expect(at("drive").x).toBe(at("gen").x);
+    expect(at("pilotage").x).toBeGreaterThan(at("drive").x + at("drive").w);
+    expect(at("kdp").x).toBe(at("pilotage").x);
+    expect(at("images").x).toBe(at("pilotage").x + step);
+    expect(at("publie").x).toBe(at("images").x);
+    expect(at("statuts").x + at("statuts").w).toBeLessThan(at("juridique").x);
+    expect(at("juridique").x - at("statuts").x).toBe(step);
+
+    expect(middle("images")).toBe(middle("production"));
+    expect(middle("statuts")).toBe(middle("juridique"));
+    expect(middle("kdp")).toBe(
+      (at("a-publier").y + at("publie").y + at("publie").h) / 2,
+    );
+    expect(middle("drive")).toBe(
+      (at("pilotage").y + at("publie").y + at("publie").h) / 2,
+    );
+    expect(at("gen").y).toBeGreaterThan(at("publie").y + at("publie").h);
+
+    expect(placed.width).toBe(
+      layoutMap(flat.nodes, flat.links).width + 3 * step,
+    );
+    const path = (key: string) => placed.paths.find((p) => p.key === key)!.d;
+    expect(path("kdp>publie")).toMatch(
+      new RegExp(`^M${at("kdp").x + at("kdp").w} `),
+    );
+    expect(path("juridique>statuts")).toMatch(
+      new RegExp(`^M${at("juridique").x} `),
+    );
+
+    expect(dropOrder(placed, "kdp", at("kdp").x, at("pilotage").y)).toEqual([
+      "kdp",
+      "pilotage",
+      "production",
+    ]);
+    expect(
+      dropOrder(placed, "a-publier", at("publie").x, middle("publie") + 1),
+    ).toEqual(["publie", "a-publier"]);
+  });
+
   it("stays empty without subjects", () => {
     expect(layoutMap([], [])).toEqual({
       width: 0,
