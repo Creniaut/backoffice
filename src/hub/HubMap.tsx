@@ -21,8 +21,6 @@ const ROLE_STYLE: Record<MapRole, object> = {
     fontSize: "18px",
     fontWeight: "700",
     px: "3",
-    borderWidth: "2.5px",
-    borderColor: "app.ink",
   },
   root: {
     justifyContent: "center",
@@ -128,7 +126,6 @@ export function HubMap({
               gap="2"
               borderWidth="1.5px"
               borderColor="app.line"
-              borderRadius="10px"
               bg="app.card"
               color="app.ink"
               whiteSpace="nowrap"
